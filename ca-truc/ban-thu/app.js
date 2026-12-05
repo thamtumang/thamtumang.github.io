@@ -2,12 +2,15 @@
   'use strict';
   const host = document.getElementById('app');
   const storage = window.frameElement?.caTrucStorage;
-  const fresh = () => ({view:'inbox', uiTrail:[], uiLastSource:null, uiChatScroll:0, uiFocusReturn:null, openingVersion:4, sceneSent:[], dossierOpened:false, dossierIntro:null, dossierIntroOpen:false, dossierSelection:[], dossierDraft:null, dossierSent:[], dossierArchive:[], dossierSeen:[], receiptSavedTotal:null, supportIntro:null, supportOpened:false, supportFeedback:null, helpSeen:[], helpShared:[], helpDraft:null, reportDraft:null, reportSnapshot:null, dossierSnapshot:null, scrolls:{}, disclosures:{}, pendingTurn:null, studioVisited:false, review:null, taskReflection:false, reflectionUnread:false, timeline:[], legacy:null, selected:[], taskReturn:'recruiter', messages:[], seen:[], sent:[], asked:[], draft:null,
+  const CONTENT_VERSION='ca-vy-learning-v1';
+  const makeRunId=()=> 'VY-'+(window.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,12)).toUpperCase();
+  const fresh = () => ({runMeta:{id:makeRunId(),origin:'new',contentVersion:CONTENT_VERSION},reasonDraft:'',reasonSaved:null,view:'inbox', uiTrail:[], uiLastSource:null, uiChatScroll:0, uiFocusReturn:null, openingVersion:4, sceneSent:[], dossierOpened:false, dossierIntro:null, dossierIntroOpen:false, dossierSelection:[], dossierDraft:null, dossierSent:[], dossierArchive:[], dossierSeen:[], receiptSavedTotal:null, supportIntro:null, supportOpened:false, supportFeedback:null, helpSeen:[], helpShared:[], helpDraft:null, reportDraft:null, reportSnapshot:null, dossierSnapshot:null, scrolls:{}, disclosures:{}, pendingTurn:null, studioVisited:false, review:null, taskReflection:false, reflectionUnread:false, timeline:[], legacy:null, selected:[], taskReturn:'recruiter', messages:[], seen:[], sent:[], asked:[], draft:null,
     sharedReturn:'inbox', paused:false, stopped:false, verifiedShared:false, extraPaid:false,
     transferPrompt:false, finished:false, receiptSaved:false, chatSaved:false, reported:false,
     dossier:false, giangAsked:false});
   const saved = storage?.load();
   let state = {...fresh(), ...saved};
+  if(saved&&!Object.hasOwn(saved,'runMeta')) state.runMeta=null;
   // Keep the original opening on existing payment-v1 runs; never rewrite their history.
   if(saved&&!Object.hasOwn(saved,'openingVersion')) state.openingVersion=1;
   // Older payment-v1 saves have no ordered event log. Keep their facts separate.
@@ -551,6 +554,108 @@
     if(!state.receiptSaved||!state.chatSaved) return {view:'proofs',label:'Cùng Vy xem lại chứng cứ'};
     return {view:'recover',label:'Xem lại phần hỗ trợ'};
   }
+  // Reflection is post-feedback and separate from the simulated conversation/actions.
+  function caseContext() {
+    const ending=endingState();
+    const interpretations=state.messages.filter(m=>m.sent&&messageEvidence(m)).map(m=>({
+      text:m.text,source:m.attachment?.source||groupNames[messageEvidence(m)],
+      sources:(m.attachment?.excerpts||[]).map(item=>item.source),revised:Boolean(m.revised)
+    }));
+    return {
+      outcome:{kind:ending.kind,title:ending.title,amount:ending.amount,stopped:state.stopped,paused:state.paused,verifiedShared:state.verifiedShared,extraPaid:state.extraPaid},
+      events:[...state.timeline],legacyHistory:Boolean(state.legacy),
+      opened:state.seen.map(id=>viewNames[id]||id),
+      studioQuestions:state.asked.map(id=>({question:id==='post'?postQuestion:processQuestion,answer:id==='post'?postAnswer:processAnswer})),
+      processForwarded:state.verifiedShared,interpretations,
+      unmatchedEvidenceFlags:[...new Set(state.sent.map(token=>token.split('-')[0]).filter(id=>Object.hasOwn(groupNames,id)&&!state.messages.some(m=>m.sent&&messageEvidence(m)===id)))].map(id=>groupNames[id]),
+      support:{receiptSaved:state.receiptSaved,receiptSavedTotal:state.receiptSavedTotal,chatSaved:state.chatSaved,
+        helpRead:state.helpSeen.filter(id=>Object.hasOwn(helpSources,id)).map(id=>helpSources[id].title),
+        helpShared:state.helpShared.filter(id=>Object.hasOwn(helpSources,id)).map(id=>helpSources[id].title),
+        reported:state.reported,reportAmount:state.reportSnapshot?.amount||null,
+        dossierSaved:state.dossier,dossierAmount:state.dossierSnapshot?.amount||null,dossierSentCount:state.dossierSent.length}
+    };
+  }
+  const reasonStale = () => Boolean(state.reasonSaved&&JSON.stringify(state.reasonSaved.context)!==JSON.stringify(caseContext()));
+  const canSaveReason = () => Boolean(state.reasonDraft.trim()&&(!state.reasonSaved||state.reasonDraft!==state.reasonSaved.text||reasonStale()));
+  function reasonStatus() {
+    if(!state.reasonSaved) return state.reasonDraft?'Đang soạn · Chưa lưu lí do.':'Chưa lưu lí do.';
+    if(state.reasonDraft!==state.reasonSaved.text) return 'Đang soạn thay đổi · Chưa lưu. Lí do đã lưu vẫn được giữ.';
+    return reasonStale()?'Lí do đã lưu thuộc diễn biến trước; chưa lưu theo diễn biến hiện tại.':'Đã lưu lí do cho diễn biến hiện tại.';
+  }
+  function reflectionEditor() {
+    const record=state.reasonSaved,stale=reasonStale();
+    return '<details class="decision-reflection" data-disclosure="reason" '+(state.disclosures.reason?'open':'')+'><summary>Ghi lí do quyết định · Tùy chọn</summary><div class="reason-editor">'+
+      '<p id="reason-context-label">Lí do được ghi sau khi đã xem phản hồi của ca.</p><label for="decision-reason">Chi tiết hoặc nguồn nào ảnh hưởng đến quyết định của em? Vì sao?</label>'+
+      '<textarea id="decision-reason" data-reason-draft maxlength="500" rows="4" aria-describedby="reason-context-label reason-counter">'+e(state.reasonDraft)+'</textarea>'+
+      '<p class="small" id="reason-counter">'+state.reasonDraft.length+'/500 kí tự</p><p class="small">Không cần ghi tên, lớp hoặc thông tin cá nhân.</p>'+
+      '<p class="reason-status" role="status" tabindex="-1">'+e(reasonStatus())+'</p>'+actions('<button type="button" data-action="save-reason" '+(!canSaveReason()?'disabled':'')+'>'+e(stale?'Lưu lí do theo diễn biến hiện tại':'Lưu lí do')+'</button>')+
+      (record?'<details class="reason-saved"><summary>Xem lí do đã lưu</summary><pre>'+e(record.text)+'</pre><p>Ngữ cảnh lúc lưu: '+e(record.context.outcome.title)+' · '+e(record.context.outcome.amount)+' đã chuyển, chưa xác nhận thu hồi.</p></details>':'')+
+      (stale?'<p class="notice">Lí do đã lưu được ghi trước những thay đổi tiếp theo của lượt. Bản cũ giữ ngữ cảnh lúc lưu; chưa gắn với kết quả mới.</p>':'')+'</div></details>';
+  }
+  function updateReasonDraft(value) {
+    if(current()!=='result'||!ready()) return;
+    state.reasonDraft=String(value).slice(0,500);save();
+    const status=host.querySelector('.reason-status'),counter=host.querySelector('#reason-counter'),submit=host.querySelector('[data-action="save-reason"]');
+    if(status) status.textContent=reasonStatus();
+    if(counter) counter.textContent=state.reasonDraft.length+'/500 kí tự';
+    if(submit) {submit.disabled=!canSaveReason();submit.textContent=reasonStale()?'Lưu lí do theo diễn biến hiện tại':'Lưu lí do';}
+  }
+  const resultList = (items,empty) => items.length?'<ul>'+items.map(text=>'<li>'+e(text)+'</li>').join('')+'</ul>':'<p>'+e(empty)+'</p>';
+  function contextReport(data) {
+    const o=data.outcome,s=data.support;
+    return '<h2>Quyết định và tiền</h2><p>'+e(o.title)+'</p><p><strong>Tổng đã chuyển: '+e(o.amount)+'. Chưa xác nhận thu hồi.</strong></p>'+
+      '<p>45.000đ tiền công đã nhận trước ghi riêng, không trừ vào tổng đã chuyển.</p><p>'+e(o.stopped?'Vy đã xác nhận dừng chuyển thêm.':o.paused?'Vy đang chờ kiểm tra; chưa chốt dừng.':'Vy chưa xác nhận dừng chuyển thêm.')+'</p>'+
+      '<h2>Diễn biến theo thứ tự được lưu</h2><p>Chỉ liệt kê lịch sử hiện có; không dựng thêm sự kiện hoặc thời điểm.</p>'+
+      (data.legacyHistory?'<p class="note">Lượt cũ thiếu lịch sử thứ tự đầy đủ. Các dấu trạng thái bên dưới không được xếp thành chuỗi trước/sau.</p>':'')+
+      (data.events.length?'<ol>'+data.events.map(text=>'<li>'+e(text)+'</li>').join('')+'</ol>':'<p>Không có dữ liệu về thứ tự hành động được lưu.</p>')+
+      '<h2>Nguồn đã mở</h2>'+resultList(data.opened,'Chưa ghi nhận mở nguồn trong ca; với lượt cũ có thể thiếu dữ liệu.')+
+      '<h2>Câu hỏi đã gửi Studio và câu trả lời đã nhận</h2>'+(data.studioQuestions.length?data.studioQuestions.map(item=>'<article><p><b>Đã hỏi:</b> '+e(item.question)+'</p><p><b>Studio trả lời:</b> '+e(item.answer)+'</p></article>').join(''):'<p>Chưa ghi nhận câu hỏi đã gửi Studio.</p>')+
+      '<p><b>Chuyển phản hồi quy trình cho Vy:</b> '+(data.processForwarded?'Đã gửi.':'Chưa ghi nhận gửi.')+'</p><p>Studio chỉ xác nhận quy trình của Studio; danh tính thật người đứng sau tài khoản Hương Giang chưa được xác minh.</p>'+
+      '<h2>Nhận định đã gửi Vy</h2>'+(data.interpretations.length?data.interpretations.map(item=>'<article><p><b>'+e(item.revised?'Đã sửa ý':'Đã gửi')+' · '+e(item.source)+'</b></p>'+(item.sources.length?'<p>Nguồn kèm: '+e(item.sources.join('; '))+'</p>':'')+'<p class="text">'+e(item.text)+'</p></article>').join(''):'<p>Không có tin nhận định đã gửi trong dữ liệu hội thoại còn lưu.</p>')+
+      (data.unmatchedEvidenceFlags.length?'<p class="note">Lượt cũ chỉ có dấu đã gửi cho '+e(data.unmatchedEvidenceFlags.join('; '))+', thiếu tin/metadata để xác định đầy đủ lời nhận định và thứ tự.</p>':'')+
+      '<h2>Ứng phó đã thực hiện</h2>'+resultList([
+        s.receiptSaved?'Đã lưu chứng từ khoản chuyển hiện tại.':s.receiptSavedTotal?'Đã lưu chứng từ ở mốc '+s.receiptSavedTotal+'; chưa lưu đủ chứng từ hiện tại.':'Chưa ghi nhận lưu chứng từ chuyển tiền.',
+        s.chatSaved?'Đã lưu tin nhắn yêu cầu tiền.':'Chưa ghi nhận lưu tin nhắn yêu cầu tiền.',
+        'Đã mở hướng dẫn: '+(s.helpRead.join('; ')||'chưa ghi nhận')+'.',
+        'Đã gửi hướng dẫn cho Vy: '+(s.helpShared.join('; ')||'chưa ghi nhận')+'.',
+        s.reported?'Đã gửi báo cáo tài khoản Hương Giang trên ViệtBook; chưa có kết quả xử lí.'+(s.reportAmount?' Bản báo cáo ghi '+s.reportAmount+'.':' Lượt cũ thiếu nội dung/số tiền bản báo cáo.'):'Chưa ghi nhận gửi báo cáo ViệtBook.',
+        s.dossierSaved?'Đã lưu bản chuẩn bị thông tin mô phỏng; chưa trình báo.'+(s.dossierAmount?' Bản lưu ghi '+s.dossierAmount+'.':' Lượt cũ thiếu chi tiết bản lưu.'):'Chưa ghi nhận lưu bản chuẩn bị thông tin.',
+        s.dossierSentCount?'Đã gửi Vy xem '+s.dossierSentCount+' bản chuẩn bị; khác với lưu bản.':'Chưa có bản chuẩn bị gửi Vy trong lịch sử đính kèm còn lưu.',
+        'Chưa có xác nhận Vy đã liên hệ ngân hàng hoặc trình báo cơ quan Công an.'
+      ],'') ;
+  }
+  function exportResultHTML() {
+    const data=caseContext(),record=state.reasonSaved;
+    const pending=[
+      state.draft?'Nhận định về '+(groupNames[state.draft.id]||'căn cứ')+': có nháp chưa gửi.':null,
+      state.selected.length?'Lựa chọn hiện tại: '+state.selected.length+' trích đoạn. Các nhận định đã gửi được ghi riêng ở trên.':null,
+      state.helpDraft?'Có nháp hướng dẫn chưa gửi.':null,state.reportDraft?'Có nháp báo cáo chưa gửi.':null,
+      state.dossierSelection.length?'Có '+state.dossierSelection.length+' tài liệu đang chọn để chuẩn bị; chọn chưa phải gửi hoặc lưu.':null,
+      state.dossierDraft?'Có bản chuẩn bị đang xem/soạn; trạng thái gửi/lưu của phiên bản đó được quản lí riêng.':null,
+      state.reasonDraft&&(!record||state.reasonDraft!==record.text)?'Có lí do đang soạn, chưa lưu. Nội dung nháp không được đưa vào bản xuất.':null
+    ].filter(Boolean);
+    const meta=state.runMeta;
+    return '<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'+
+      '<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;">'+
+      '<title>Kết quả lượt · Khoản tiền chưa về</title><style>body{font:17px/1.55 system-ui,sans-serif;max-width:850px;margin:2rem auto;padding:0 1rem;color:#182438;background:#fff}h1{line-height:1.2}h2{font-size:1.15rem;margin-top:1.6rem}h3{font-size:1rem}article,.note{padding:.7rem;border:1px solid #ccd3df;border-radius:.5rem;margin:.6rem 0}pre,.text{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}li{margin:.25rem 0}p{overflow-wrap:anywhere}.snapshot{border:2px solid #7585a0;padding:1rem;margin-top:1rem}summary{cursor:pointer;padding:.6rem;font-weight:bold}@media print{body{font-size:12pt;margin:0;max-width:none}details>summary{display:none}details>*{display:block}}</style></head><body>'+
+      '<h1>Khoản tiền chưa về · Kết quả một lượt</h1><p><strong>Kết quả trong mô phỏng. Không phải điểm kĩ năng hoặc chứng nhận.</strong></p>'+
+      '<p>Phiên bản giao diện xuất: '+e(CONTENT_VERSION)+'. Phiên bản ghi trong lượt: '+e(meta?.contentVersion||'không có metadata ở lượt cũ')+'.</p>'+
+      '<p>Mã lượt: '+e(meta?.id||'chưa có mã gốc được lưu')+(meta?.origin==='export'?' (tạo khi xuất; không phải mã gốc của lượt cũ)':'')+'.</p>'+
+      '<p>Ngữ cảnh bắt đầu: Vy đã chuyển 500.000đ và chưa nhận lại. Người chơi nhập vai bạn của Vy. Tất cả giao dịch, liên hệ và báo cáo đều là mô phỏng.</p>'+
+      contextReport(data)+'<h2>Nháp và lựa chọn chưa xác nhận</h2>'+resultList(pending,'Không ghi nhận nháp hoặc lựa chọn đang chờ xác nhận.')+
+      '<h2>Lí do quyết định</h2><p>Lí do được ghi sau khi đã xem phản hồi của ca. Đây là phản tư sau chơi, không phải bài đo tự lập luận trước gợi ý.</p>'+
+      (record?'<pre>'+e(record.text)+'</pre><p>Thời điểm bấm lưu: '+e(record.savedAt||'không có dữ liệu')+'.</p><p>'+e(reasonStale()?'Lí do này được lưu trước những thay đổi sau đó; không gắn tự động với kết quả hiện tại.':'Lí do này được lưu theo ngữ cảnh hiện tại.')+'</p>'+
+        '<details class="snapshot"><summary>Ngữ cảnh tại thời điểm lưu lí do</summary>'+contextReport(record.context)+'</details>':'<p>Chưa lưu lí do. Không xuất nội dung đang viết như lí do đã lưu.</p>')+
+      '<p class="note">Mở nguồn không đồng nghĩa xác minh; mở hướng dẫn không phải đã liên hệ; báo cáo ViệtBook không phải trình báo. Không suy ra năng lực từ nhánh chơi, tốc độ hoặc số lần bấm.</p></body></html>';
+  }
+  function downloadResult() {
+    if(!state.runMeta) {state.runMeta={id:makeRunId(),origin:'export',contentVersion:null};save();}
+    const url=URL.createObjectURL(new Blob(['\ufeff',exportResultHTML()],{type:'text/html;charset=utf-8'}));
+    const link=document.createElement('a');link.href=url;link.download='tham-tu-mang-'+state.runMeta.id.replace(/[^a-zA-Z0-9-]/g,'')+'.html';
+    document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    const status=host.querySelector('.download-status');if(status)status.textContent='Đã tạo tệp tải về trên máy. Đây không phải nộp bài trực tuyến.';
+  }
+
   function summary() {
     if(!ready()) return '<h1>Ca đang diễn ra</h1>'+actions(go('inbox','Về hộp thư Vy'));
     const ending=endingState(),invitation=endingInvitation();
@@ -561,6 +666,7 @@
       '<p class="ending-lesson">'+ending.lesson+'</p>'+
       actions(typeof window.frameElement?.caTrucClose==='function'?button('Về desktop','leave-case','','primary'):'',go('inbox','Về hộp thư Vy'))+
       '<aside class="ending-invitation"><p>Bạn có thể dừng lượt tại đây, hoặc tiếp tục cùng Vy.</p>'+actions(go(invitation.view,invitation.label))+'</aside></section>'+
+      reflectionEditor()+actions(button('Tải kết quả lượt này','download-result'))+'<p class="download-status small" role="status">Tạo tệp HTML trên máy; không gửi hoặc nộp bài trực tuyến.</p>'+
       '<details class="ending-support"><summary>Xem tình trạng chứng cứ và hỗ trợ</summary>'+
       '<ul><li>'+(state.stopped?'Vy đã dừng chuyển thêm.':state.paused?'Vy đang chờ kiểm tra; chưa chốt dừng.':'Chưa chốt dừng chuyển thêm.')+'</li><li>'+
       (state.receiptSaved&&state.chatSaved?'Đã lưu tin nhắn và chứng từ chuyển tiền.':state.receiptSaved?'Đã lưu chứng từ. Còn thiếu tin nhắn.':
@@ -625,8 +731,8 @@
       '</div><footer>Mạng xã hội giả lập. Giao dịch, báo cáo và liên hệ đều là mô phỏng.</footer></div>';
     const main=host.querySelector('.vy-main'),body=host.querySelector('.source-body');
     if(main) {
-      main.scrollTop=state.uiChatScroll||0;
-      main.addEventListener('scroll',()=>{state.uiChatScroll=main.scrollTop;save();},{passive:true});
+      main.scrollTop=view==='result'?restoreY:(state.uiChatScroll||0);
+      main.addEventListener('scroll',()=>{if(view==='result')state.scrolls.result=main.scrollTop;else state.uiChatScroll=main.scrollTop;save();},{passive:true});
     }
     if(body) {
       body.scrollTop=restoreY;
@@ -676,6 +782,12 @@
     else if(action==='discard-draft') focusAfterRender='[data-action="draft"], [data-action="review"]';
     else if(action==='select-excerpt') focusAfterRender='[data-action="select-excerpt"][data-id="'+id+'"]';
 
+    if(action==='save-reason'&&current()==='result'&&ready()) {
+      if(!canSaveReason())return;
+      state.reasonSaved={text:state.reasonDraft,context:caseContext(),savedAt:new Date().toISOString()};
+      focusAfterRender='.reason-status';render();return;
+    }
+    if(action==='download-result'&&current()==='result'&&ready()) {downloadResult();return;}
     if(action==='leave-case'&&current()==='result'&&typeof window.frameElement?.caTrucClose==='function') {
       save();window.frameElement.caTrucClose();return;
     }
@@ -865,6 +977,7 @@
     }
     if(target) act(target.dataset.action,target.dataset.id);
   });
+  host.addEventListener('input',event=>{const field=event.target.closest('textarea[data-reason-draft]');if(field)updateReasonDraft(field.value);});
   host.addEventListener('change',event=>{
     const input=event.target.closest('input[data-action="dossier-toggle"]');if(input) act('dossier-toggle',input.dataset.id,input.checked);
   });
@@ -873,4 +986,5 @@
   if(saved&&Object.hasOwn(panels,saved.view)) history.replaceState(null,'','#'+saved.view);
   render();
 })();
+
 

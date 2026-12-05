@@ -328,3 +328,15 @@ button.amount[aria-pressed=true] { border-color:#aa761e; background:#fff0c9; }
 
 
 .source-body .stop-confirmation{padding:.65rem;border:1px solid var(--line);border-radius:.55rem;background:#f2f5fa;color:var(--ink);font-size:.95rem}
+
+
+/* Post-feedback reflection is optional; saving it never sends a simulated message. */
+.decision-reflection{border:1px solid var(--line);border-radius:.6rem;margin:.7rem 0}
+.decision-reflection>summary,.reason-saved>summary{cursor:pointer;min-height:44px;padding:.65rem;font-weight:650}
+.reason-editor{padding:.2rem .75rem .75rem;overflow-wrap:anywhere}
+.reason-editor p{margin:.45rem 0}.reason-editor label{margin:.65rem 0 .35rem}
+.reason-editor textarea{display:block;width:100%;max-width:100%;min-width:0;min-height:7.5rem;resize:vertical;font:inherit;line-height:1.5;padding:.65rem;border:1px solid #aab5cb;border-radius:.5rem;background:#fff;color:var(--ink)}
+.reason-editor textarea:focus-visible{outline:3px solid #a9610e;outline-offset:2px}
+.reason-saved pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:.4rem .65rem}.reason-saved>p{margin:.5rem .65rem}
+.reason-status{scroll-margin:.75rem}.download-status{font-size:.85rem;color:var(--muted)}
+@media(max-width:700px){.reason-editor{padding:.15rem .55rem .65rem}.reason-editor .actions>button{width:100%;white-space:normal}}
