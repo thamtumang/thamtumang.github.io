@@ -8,11 +8,11 @@ function load(saved){
  t.view=v=>{location.hash='#'+v;t.render();};t.do=(a,id)=>{t.act(a,id);t.render();};t.html=()=>host.innerHTML;t.saved=()=>persisted;return t;
 }
 let t=load();
-assert.match(t.html(),/Xem nội dung Vy gửi/);assert.match(t.html(),/Nhắn lại Vy/);
+assert.match(t.html(),/Vy đã gửi/);assert.match(t.html(),/Trả lời Vy/);
 assert.doesNotMatch(t.html(),/data-action="scene" data-id="studio"|data-action="scene" data-id="request"/);
 for(const view of ['post','page','club','recruiter','transactions','receipt','tasks','task','recover','dossier']){
  t.view(view);assert.match(t.html(),/class="surface vy-main inbox"/);assert.equal((t.html().match(/class="source-pane"/g)||[]).length,1);
- assert.match(t.html(),/Về cuộc trò chuyện với Vy/);assert.equal(t.state.messages.length,0);assert.equal(t.total(),'500.000đ');
+ assert.match(t.html(),/Về chat Vy/);assert.equal(t.state.messages.length,0);assert.equal(t.total(),'500.000đ');
  assert.equal(t.state.dossier,false);assert.equal(t.state.reported,false);
 }
 t.view('receipt');t.do('send-evidence','receipt-0');assert.equal(t.state.messages.length,2);assert.equal(t.state.draft,null);assert.equal(t.state.verifiedShared,false);assert.equal(t.state.extraPaid,false);
@@ -23,7 +23,7 @@ t.do('review','receipt');t.do('draft','receipt-1');const draftCount=t.state.mess
 t=load(t.saved());assert.equal(t.state.draft.choice,1);t.do('discard-draft');assert.equal(t.state.messages.length,draftCount);
 t.do('draft','receipt-1');t.do('send-draft');assert.match(t.state.messages.at(-1).text,/Studio đã nói/);assert.equal(t.state.extraPaid,false);
 // A prior stop is acknowledged, not forgotten when an independent answer arrives later.
-t=load();t.do('scene','stop');t.view('club');t.do('ask','process');t.do('share-process');assert.match(t.state.messages.at(-1).text,/vẫn không chuyển thêm/);
+t=load();t.do('scene','stop');t.view('club');t.do('ask','process');t.do('share-process');assert.match(t.state.messages.at(-1).text,/(vẫn không chuyển thêm|giữ quyết định không chuyển thêm)/);
 // Direct guidance send is explicit; opening alone neither sends nor contacts.
 t=load();t.view('bankHelp');assert.equal(t.state.helpShared.length,0);assert.equal(t.state.messages.length,0);t.do('send-help','bankHelp');assert.equal(t.state.helpShared.length,1);const count=t.state.messages.length;t.do('send-help','bankHelp');assert.equal(t.state.messages.length,count);
 // Risk retains its confirmation and can only add one payment.
@@ -41,3 +41,4 @@ t.view('club');t.do('ask','process');t.do('share-process');assert.doesNotMatch(t
 
 // Sending a different source does not discard an unfinished legacy comparison draft.
 t=load({selected:['0','1'],draft:{id:'compare',choice:0}});t.view('receipt');t.do('send-evidence','receipt-0');assert.equal(t.state.draft.id,'compare');assert.equal(t.state.messages.length,2);
+

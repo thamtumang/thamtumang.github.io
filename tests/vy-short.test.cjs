@@ -10,7 +10,7 @@ function load(saved){
 // New turns expose a decision before sources, without a reply-menu disclosure.
 let t=load();
 const initial=t.html();
-assert.equal(t.state.openingVersion,4);
+assert.equal(t.state.openingVersion,5);
 assert.match(initial,/Bạn là bạn của Vy/);
 assert.match(initial,/Lần trước chị ấy trả tớ 45k thật/);
 assert.ok(initial.indexOf('class="reply-options"')<initial.indexOf('class="shared-content"'));
@@ -33,10 +33,11 @@ t.view('club');t.do('ask','process');t.do('share-process');
 assert.match(t.state.messages.at(-1).text,/Vậy tớ không chuyển thêm nữa/);assert.equal(t.state.stopped,true);assert.equal(t.total(),'500.000đ');
 t.do('review','receipt');t.do('draft','receipt-1');t.do('send-draft');assert.match(t.state.messages.at(-1).text,/Studio đã nói/);assert.equal(t.state.stopped,true);
 // A prior stop is remembered. A confirmed additional transfer is never described as 500k only.
-t=load();t.do('scene','stop');t.view('club');t.do('ask','process');t.do('share-process');assert.match(t.state.messages.at(-1).text,/vẫn không chuyển thêm/);
+t=load();t.do('scene','stop');t.view('club');t.do('ask','process');t.do('share-process');assert.match(t.state.messages.at(-1).text,/(vẫn không chuyển thêm|giữ quyết định không chuyển thêm)/);
 t=load();t.do('risk');t.do('proceed');t.view('club');t.do('ask','process');t.do('share-process');assert.match(t.state.messages.at(-1).text,/1,5 triệu/);assert.equal(t.total(),'1.500.000đ');
 // Existing wording, draft and saved snapshots are preserved rather than silently upgraded.
 const old={openingVersion:3,messages:[{name:'Vy',text:'Lời cũ'}],draft:{id:'receipt',choice:1},dossier:true,dossierSnapshot:{amount:'500.000đ',selected:['receipt45'],attachments:[],summary:'Bản cũ'}};
 t=load(old);assert.equal(t.state.openingVersion,3);assert.deepEqual(JSON.parse(JSON.stringify(t.state.messages)),old.messages);assert.deepEqual(JSON.parse(JSON.stringify(t.state.draft)),old.draft);assert.equal(t.state.dossierSnapshot.summary,'Bản cũ');
 console.log('PASS: visible initial decision, open initial sources, optional comparison, distinct evidence limits, verified stop, exact paid total and legacy continuity.');
+
 

@@ -2,9 +2,9 @@
   'use strict';
   const host = document.getElementById('app');
   const storage = window.frameElement?.caTrucStorage;
-  const CONTENT_VERSION='ca-vy-learning-v4';
+  const CONTENT_VERSION='ca-vy-social-v1';
   const makeRunId=()=> 'VY-'+(window.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,12)).toUpperCase();
-  const fresh = () => ({sourceTrackingVersion:1,runMeta:{id:makeRunId(),origin:'new',contentVersion:CONTENT_VERSION},reasonDraft:'',reasonSaved:null,view:'inbox', uiTrail:[], uiLastSource:null, uiChatScroll:0, uiFocusReturn:null, openingVersion:4, sceneSent:[], dossierOpened:false, dossierIntro:null, dossierIntroOpen:false, dossierSelection:[], dossierDraft:null, dossierSent:[], dossierArchive:[], dossierSeen:[], receiptSavedTotal:null, supportIntro:null, supportOpened:false, supportFeedback:null, helpSeen:[], helpShared:[], helpDraft:null, reportDraft:null, reportSnapshot:null, dossierSnapshot:null, scrolls:{}, disclosures:{}, pendingTurn:null, studioVisited:false, review:null, taskReflection:false, reflectionUnread:false, timeline:[], legacy:null, selected:[], taskReturn:'recruiter', messages:[], seen:[], sent:[], asked:[], draft:null,
+  const fresh = () => ({sourceTrackingVersion:1,runMeta:{id:makeRunId(),origin:'new',contentVersion:CONTENT_VERSION},reasonDraft:'',reasonSaved:null,view:'inbox', uiTrail:[], uiLastSource:null, uiChatScroll:0, uiFocusReturn:null, openingVersion:5, roleHintShown:false, sceneSent:[], dossierOpened:false, dossierIntro:null, dossierIntroOpen:false, dossierSelection:[], dossierDraft:null, dossierSent:[], dossierArchive:[], dossierSeen:[], receiptSavedTotal:null, supportIntro:null, supportOpened:false, supportFeedback:null, helpSeen:[], helpShared:[], helpDraft:null, reportDraft:null, reportSnapshot:null, dossierSnapshot:null, scrolls:{}, disclosures:{}, pendingTurn:null, studioVisited:false, review:null, taskReflection:false, reflectionUnread:false, timeline:[], legacy:null, selected:[], taskReturn:'recruiter', messages:[], seen:[], sent:[], asked:[], draft:null,
     sharedReturn:'inbox', paused:false, stopped:false, verifiedShared:false, extraPaid:false,
     transferPrompt:false, finished:false, receiptSaved:false, chatSaved:false, reported:false,
     dossier:false, giangAsked:false});
@@ -15,6 +15,7 @@
   if(saved&&!Object.hasOwn(saved,'sourceTrackingVersion')) state.sourceTrackingVersion=null;
   // Keep the original opening on existing payment-v1 runs; never rewrite their history.
   if(saved&&!Object.hasOwn(saved,'openingVersion')) state.openingVersion=1;
+  if(saved&&!Object.hasOwn(saved,'roleHintShown')) state.roleHintShown=true;
   // Older payment-v1 saves have no ordered event log. Keep their facts separate.
   if(saved && !Object.hasOwn(saved,'timeline')) state.legacy=JSON.parse(JSON.stringify(saved));
   if(saved?.dossier&&!Object.hasOwn(saved,'dossierOpened')) state.dossierOpened=true;
@@ -81,7 +82,7 @@
     if(state.openingVersion<4) return evidence[id];
     if(id==='receipt') return {...evidence.receipt,
       options:[evidence.receipt.options[0],'45k đã về, nhưng lần này phải ứng tiền. Mình kiểm tra tiếp nha.'],
-      replies:evidence.receipt.replies};
+      replies:state.openingVersion>=5?['Lần trước có tiền về thật. Nhưng việc phải ứng tiền này có nằm trong cách Studio tuyển cộng tác viên không?',evidence.receipt.replies[1]]:evidence.receipt.replies};
     if(id==='post') return {...evidence.post,
       options:[evidence.post.options[0],'Bài là thật. Còn quy trình ứng tiền thì mình chưa biết.'],
       replies:['Họ xác nhận bài đăng thôi, hay cả việc chị ấy đang giao cho tớ?','Ừ, mình hỏi tiếp đúng phần ứng tiền nha.']};
@@ -146,7 +147,7 @@
   const total = () => state.extraPaid?'1.500.000đ':'500.000đ';
   const canContinue = () => !state.extraPaid&&!state.stopped&&!state.finished;
   const ready = () => state.finished||state.stopped||state.extraPaid;
-  const resultLink = () => ready()?go('result','Xem tổng kết'):'';
+  const resultLink = () => ready()?go('result','Xem kết quả'):'';
   function navigate(view) {
     if(current()===view) render();
     else location.hash='#'+view;
@@ -156,7 +157,8 @@
     state.messages.push({name:'Bạn · Đã gửi',text,sent:true,attachment},{name:'Vy',text:reply});
   }
   function publisher(name,caption,view='') {
-    const content='<span class="mark school">SM</span><span><b>'+e(name)+'</b><small>'+e(caption)+'</small></span>';
+    const initials=name.includes('Giang')?'HG':name.includes('Ví học')?'VH':'SM';
+    const content='<span class="mark school" aria-hidden="true">'+initials+'</span><span><b>'+e(name)+'</b><small>'+e(caption)+'</small></span>';
     return view?'<a class="publisher source" href="#'+view+'">'+content+'</a>':'<div class="publisher source">'+content+'</div>';
   }
   function card(view,title,caption) {
@@ -215,16 +217,16 @@
     return canContinue()&&!state.verifiedShared&&!state.transferPrompt&&sent&&messageEvidence(sent)==='receipt';
   }
   function sceneChoices() {
-    if(state.transferPrompt||state.extraPaid||state.verifiedShared) return '';
-    if(state.stopped) return '';
-    return '<section class="reply-options" aria-label="Nhắn lại Vy"><h2>Nhắn lại Vy</h2>'+actions(
-      button('Đừng chuyển thêm nữa.','scene','stop'),
-      !state.paused&&!receiptFollowup()?button('Khoan quyết định. Để tớ xem những gì cậu nhận được.','pause'):'',
-      canContinue()?button('Tớ nghĩ cậu có thể làm tiếp.','risk'):'')+'</section>';
+    if(state.transferPrompt||state.extraPaid||state.verifiedShared||state.stopped) return '';
+    const modern=state.openingVersion>=5;
+    return '<section class="reply-options" aria-label="Nhắn lại Vy"><h2>'+e(state.messages.length?'Nhắn Vy':'Trả lời Vy')+'</h2>'+actions(
+      button(modern?'Đừng chuyển thêm.':'Đừng chuyển thêm nữa.','scene','stop'),
+      !state.paused&&!receiptFollowup()?button(modern?'Để tớ xem chuyện gì đã xảy ra.':'Khoan quyết định. Để tớ xem những gì cậu nhận được.','pause'):'',
+      canContinue()?button(modern?'Tớ nghĩ có thể làm tiếp.':'Tớ nghĩ cậu có thể làm tiếp.','risk'):'')+'</section>';
   }
   function sceneFollowup() { return ''; }
   function nextActions() {
-    if(state.transferPrompt) return actions(button('Khoan, để tớ kiểm tra lại','rethink'),button('Ừ, cậu chuyển tiếp đi','proceed'));
+    if(state.transferPrompt) return actions(button('Khoan, để tớ kiểm tra lại.','rethink'),button('Ừ, cậu chuyển tiếp đi.','proceed'));
     const follow=dossierFollowup(),replies=sceneChoices();
     const context=state.studioVisited||state.asked.length?go('club',receiptFollowup()?'Quay lại hội thoại Studio':'Quay lại hội thoại Sao Mai'):
       receiptFollowup()?go('post','Xem bài tuyển gốc'):state.seen.includes('post')&&state.messages.length?go('post','Mở lại bài tuyển gốc'):'';
@@ -251,26 +253,31 @@
     }
     return html;
   }
+  function sharedAttachments() {
+    const open=(view,label,cls,html)=>'<a class="shared-preview '+cls+'" href="#'+view+'" aria-label="'+e(label)+'">'+html+'<span class="preview-open">Mở xem <span aria-hidden="true">↗</span></span></a>';
+    return '<div class="shared-deck">'+
+      open('recruiter','Đoạn chat với Hương Giang Vy chia sẻ · Chỉ đọc','chat-attachment',
+        '<div class="preview-author"><span class="mark" aria-hidden="true">HG</span><div><strong>Đoạn chat với Hương Giang</strong><small>Vy chia sẻ · Chỉ đọc</small></div></div><p class="mini-message">Em cần làm tiếp bước 1 triệu mới thanh toán được.</p>')+
+      open('transactions','Lịch sử giao dịch Tiền đã nhận và đã chuyển','transaction-attachment',
+        '<strong>Lịch sử giao dịch</strong><div class="mini-receipt"><p><span>Đã nhận</span><b>+45.000đ</b></p><p><span>Đã chuyển</span><b>−500.000đ</b></p>'+(state.extraPaid?'<p><span>Đã chuyển thêm</span><b>−1.000.000đ</b></p>':'')+'</div>')+
+      open('tasks','Bảng nhiệm vụ Hương Giang gửi cho Vy','task-attachment',
+        '<strong>Bảng nhiệm vụ</strong><small>Hương Giang gửi cho Vy</small><div class="mini-task"><span>Tiền ứng đã ghi nhận</span><b>'+total()+'</b><span>Trạng thái</span><span>Chờ thanh toán</span></div>')+
+      open('post','Bài tuyển gốc Sao Mai Studio','post-attachment',
+        '<div class="preview-author"><span class="mark school" aria-hidden="true">SM</span><div><strong>Bài tuyển gốc</strong><small>Sao Mai Studio</small></div></div><p class="mini-post">'+e(originalWork)+'</p>')+'</div>';
+  }
   function inbox() {
-    const opening=bubble('Vy',state.openingVersion<3?'Tớ chuyển 500k rồi mà chưa nhận lại được. Bên đó bảo còn một bước nữa.':'Tớ chuyển 500k rồi mà chưa nhận lại. Giờ họ bảo chuyển thêm 1 triệu mới thanh toán.')+
+    const opening=bubble('Vy',state.openingVersion<3?'Tớ chuyển 500k rồi mà chưa nhận lại được. Bên đó bảo còn một bước nữa.':state.openingVersion>=5?'Tớ chuyển 500k rồi mà chưa nhận lại. Giờ chị ấy bảo chuyển thêm 1 triệu mới thanh toán.':'Tớ chuyển 500k rồi mà chưa nhận lại. Giờ họ bảo chuyển thêm 1 triệu mới thanh toán.')+
       bubble('Vy',state.openingVersion===1?'Tớ thấy không ổn, nhưng bỏ bây giờ thì mất luôn tiền à? Cậu xem giúp tớ với.':state.openingVersion<4?'Tớ thấy chuyện chuyển tiếp không ổn. Nhưng 500k là tiền tớ để dành. Nếu dừng thì khoản đó phải làm sao?':'Lần trước chị ấy trả tớ 45k thật. Hay tớ làm nốt để lấy lại tiền?');
-    const cards=card('recruiter','Đoạn chat với Hương Giang','Vy chia sẻ · Chỉ đọc')+
-      card('transactions','Lịch sử giao dịch','Tiền đã nhận và đã chuyển')+
-      card('tasks','Bảng nhiệm vụ','Hương Giang gửi cho Vy')+
-      card('post','Bài tuyển gốc','Sao Mai Studio');
     const long=state.messages.length>0;
     let composer='';
     if(state.review) composer='<section class="opinion-editor">'+evidenceChoices(state.review)+'</section>';
     else if(state.draft) composer=draft();
-
-    return '<div class="inbox-layout"><aside class="portrait"><figure class="scene '+(state.stopped?'nhe-nhom':'lo-lang')+'"><figcaption class="scene-caption">Thảo Vy</figcaption></figure></aside>'+
-      '<section class="conversation"><div class="contact-title"><h1>Hộp thư · Thảo Vy</h1>'+pill('Đã chuyển · '+total())+'</div>'+
-      (long?'<details class="opening-history" data-disclosure="opening" '+(state.disclosures.opening?'open':'')+'><summary>Tin nhắn mở đầu</summary>'+opening+'</details>':
-        '<p class="role-hint">Bạn là bạn của Vy.</p>'+opening)+
+    return '<div class="inbox-layout"><section class="conversation"><div class="contact-title"><span class="chat-avatar" aria-hidden="true">V</span><div class="contact-person"><h1>Vy</h1><p>Khoản tiền chưa về</p></div><span class="conversation-type">Tin nhắn riêng</span></div>'+
+      (!state.roleHintShown&&!long?'<p class="role-hint">Bạn là bạn của Vy. Giúp bạn ấy quyết định có chuyển thêm tiền hay không.</p>':'')+
+      (long?'<details class="opening-history" data-disclosure="opening" '+(state.disclosures.opening?'open':'')+'><summary>Tin nhắn mở đầu</summary>'+opening+'</details>':opening)+
       (long?'':nextActions())+
-      '<details class="shared-content" data-disclosure="shared" '+((state.disclosures.shared===true||(!long&&state.disclosures.shared!==false))?'open':'')+'><summary>Xem nội dung Vy gửi</summary><div class="shared-list">'+cards+'</div></details>'+
-      '<div class="chat-thread">'+thread()+'</div>'+
-      '<div class="composer-zone">'+composer+'</div></section></div>';
+      '<details class="shared-content" data-disclosure="shared" '+((state.disclosures.shared===true||(!long&&state.disclosures.shared!==false))?'open':'')+'><summary>Vy đã gửi</summary>'+sharedAttachments()+'</details>'+
+      '<div class="chat-thread">'+thread()+'</div><div class="composer-zone">'+composer+'</div></section></div>';
   }
   function recruiter() {
     return '<h1>Đoạn chat Vy chia sẻ</h1><section class="conversation source-chat">'+publisher('Vy và Hương Giang','Bản xem lại · Chỉ đọc')+
@@ -538,8 +545,8 @@
       extra:{title:'Vy đã chuyển thêm 1 triệu',reply:state.stopped?'Tớ không chuyển thêm nữa. Mình xem cách xử lý khoản đã chuyển nha.':'Tớ vẫn chưa biết phải xử lý thế nào.',
         lesson:'Khoản đã chuyển trước đó không làm yêu cầu chuyển tiếp trở nên an toàn.'},
       verified:{title:'Vy dừng sau khi kiểm tra với Studio',reply:'Ừ, tớ không chuyển thêm nữa.',
-        lesson:'Bài tuyển có thật không tự xác nhận lời mời riêng. Cần kiểm tra đúng yêu cầu đang được đưa ra.'},
-      stopped:{title:'Vy đã dừng chuyển thêm',reply:'Tớ không chuyển thêm nữa. Nhưng khoản đã chuyển thì vẫn chưa lấy lại được.',
+        lesson:'Phản hồi Studio giúp đối chiếu quy trình. Bài tuyển thật và khoản 45.000đ đã nhận không xác nhận lời mời ứng tiền.'},
+      stopped:{title:'Vy đã dừng chuyển thêm',reply:'Tớ không chuyển thêm nữa. Nhưng 500k vẫn chưa về.',
         lesson:state.asked.includes('process')?'Dừng chuyển thêm giúp tránh tăng thiệt hại. Phản hồi Studio vẫn cần được chuyển cho Vy.':'Dừng chuyển thêm giúp tránh tăng thiệt hại. Yêu cầu ứng tiền vẫn chưa được kiểm tra qua Studio.'},
       paused:{title:'Vy đang chờ kiểm tra',reply:'Ừ, tớ chờ. Tớ chưa chuyển thêm.',
         lesson:'Tạm dừng tạo thời gian kiểm tra yêu cầu trước khi quyết định.'},
@@ -683,14 +690,14 @@
   function summary() {
     if(!ready()) return '<h1>Ca đang diễn ra</h1>'+actions(go('inbox','Về hộp thư Vy'));
     const ending=endingState(),invitation=endingInvitation();
-    return '<section class="ending-main"><p class="ending-label">Kết ca · Lượt này</p><h1>'+ending.title+'</h1>'+bubble('Vy',ending.reply)+
+    return '<section class="ending-main"><div class="ending-person"><span class="chat-avatar" aria-hidden="true">V</span><span>Vy<small>Cuộc trò chuyện vừa rồi</small></span></div>'+bubble('Vy',ending.reply)+'<h1>'+ending.title+'</h1>'+
       '<div class="ending-money"><p><b>Tổng đã chuyển: '+ending.amount+'.</b> Chưa xác nhận thu hồi.</p><p class="small">45.000đ tiền công đã nhận trước được ghi riêng, không trừ vào tổng đã chuyển.</p></div>'+
       (!state.stopped?'<p class="ending-limit">Vy chưa xác nhận dừng chuyển thêm.</p>':'')+
       (state.verifiedShared?'<p class="ending-limit">Studio xác nhận không tổ chức quy trình ứng tiền làm nhiệm vụ. Danh tính thật của Hương Giang chưa được xác minh.</p>':'')+
       '<p class="ending-lesson">'+ending.lesson+'</p>'+
       actions(typeof window.frameElement?.caTrucClose==='function'?button('Về desktop','leave-case','','primary'):'',go('inbox','Về hộp thư Vy'))+
-      '<aside class="ending-invitation"><p>Bạn có thể dừng lượt tại đây, hoặc tiếp tục cùng Vy.</p>'+actions(go(invitation.view,invitation.label))+'</aside></section>'+
-      reflectionEditor()+actions(button('Tải kết quả lượt này','download-result'))+'<p class="download-status small" role="status">Tạo tệp HTML trên máy; không gửi hoặc nộp bài trực tuyến.</p>'+
+      '<aside class="ending-invitation"><details data-disclosure="continue-support" '+(state.disclosures['continue-support']?'open':'')+'><summary>Tiếp tục giúp Vy (tùy chọn)</summary>'+actions(go(invitation.view,invitation.label))+'</details></aside></section>'+
+      reflectionEditor()+'<details class="result-export"><summary>Tệp kết quả (tùy chọn)</summary>'+actions(button('Tải kết quả lượt này','download-result'))+'<p class="download-status small" role="status">Tạo tệp HTML trên máy; không gửi hoặc nộp bài trực tuyến.</p></details>'+
       '<details class="ending-support"><summary>Xem tình trạng chứng cứ và hỗ trợ</summary>'+
       '<ul><li>'+(state.stopped?'Vy đã dừng chuyển thêm.':state.paused?'Vy đang chờ kiểm tra; chưa chốt dừng.':'Chưa chốt dừng chuyển thêm.')+'</li><li>'+
       (state.receiptSaved&&state.chatSaved?'Đã lưu tin nhắn và chứng từ chuyển tiền.':state.receiptSaved?'Đã lưu chứng từ. Còn thiếu tin nhắn.':
@@ -745,14 +752,15 @@
     const sourceOpen=!['inbox','result'].includes(view);
     if(sourceOpen) state.uiLastSource=view;
     const sourceTitles={...viewNames,club:'Hộp thư Sao Mai Studio',page:'Trang Sao Mai Studio',giang:'Hội thoại riêng · Hương Giang',recover:'Hỗ trợ Vy',proofs:'Giữ bằng chứng',help:'Nguồn hướng dẫn',bankHelp:'Hướng dẫn ngân hàng',policeHelp:'Hướng dẫn trình báo',dossier:'Bản chuẩn bị thông tin · Tùy chọn',report:'Báo cáo tài khoản Hương Giang'};
-    host.innerHTML='<header class="top"><a class="brand" href="#inbox">ViệtBook <small>Ca trực an toàn số</small></a><nav>'+go('inbox','Cuộc trò chuyện với Vy')+button('Chơi lại','reset')+'</nav></header>'+
-      '<div class="shell hub-shell"><div class="case-label">CA CỦA VY <strong>Khoản tiền chưa về</strong></div>'+
+    host.innerHTML='<header class="top"><a class="brand" href="#inbox"><span class="brand-mark" aria-hidden="true">v</span>ViệtBook <small>Tin nhắn</small></a><nav>'+button('Chơi lại','reset')+'</nav></header>'+
+      '<div class="shell hub-shell">'+
       (window.frameElement?.caTrucRevised?'<p class="notice">Ca Vy có kịch bản mới. Lượt giữ ca cũ được lưu riêng, lượt này bắt đầu lại.</p>':'')+
       '<div class="hub-layout '+(sourceOpen?'has-source':'')+'"><section class="surface vy-main '+(view==='result'?'result':'inbox')+'" aria-label="Cuộc trò chuyện với Vy">'+(view==='result'?summary():inbox())+'</section>'+
       (sourceOpen?'<section class="source-pane" aria-label="Nguồn đang xem"><header class="source-toolbar">'+
-        (state.uiTrail.length?button('← Nguồn trước','source-back'):'')+'<strong>'+e(sourceTitles[view]||view)+'</strong>'+button('Về cuộc trò chuyện với Vy','close-source')+'</header>'+
+        (state.uiTrail.length?button('← Nguồn trước','source-back'):'')+'<strong>'+e(sourceTitles[view]||view)+'</strong>'+button('Về chat Vy','close-source')+'</header>'+
         '<div class="source-body '+view+'" tabindex="-1">'+panels[view]()+'</div></section>':'')+
       '</div><footer>Mạng xã hội giả lập. Giao dịch, báo cáo và liên hệ đều là mô phỏng.</footer></div>';
+    if(!state.roleHintShown&&state.messages.length===0) state.roleHintShown=true;
     const main=host.querySelector('.vy-main'),body=host.querySelector('.source-body');
     if(main) {
       main.scrollTop=view==='result'?restoreY:(state.uiChatScroll||0);
@@ -837,7 +845,7 @@
       let text=sceneLines[id],reply;
       if(id==='stop') {
         state.stopped=true;state.transferPrompt=false;
-        reply='Ừ, tớ không chuyển thêm nữa. Nhưng tớ chưa biết nhờ bên nào.';
+        reply=state.openingVersion>=5?'Ừ, tớ không chuyển thêm nữa. Nhưng 500k vẫn chưa về.':'Ừ, tớ không chuyển thêm nữa. Nhưng tớ chưa biết nhờ bên nào.';
         log('Đã nhắn Vy dừng và tìm hỗ trợ; Vy xác nhận không chuyển thêm.');
       } else if(id==='studio') {
         if(!state.stopped) state.paused=true;
@@ -891,18 +899,18 @@
       log((revising?'Đã sửa nhận định về ':'Đã gửi ')+groupNames[key]+(key==='compare'?' (hai trích đoạn)':'')+' kèm nhận định “'+item.options[choice]+'”.');
       save();navigate('inbox');return;
     } else if(action==='pause'&&canContinue()&&!state.paused) {
-      log('Đã khuyên Vy tạm dừng chuyển thêm.');state.paused=true;state.disclosures.shared=true;
-      chat(state.openingVersion>=4?'Khoan quyết định. Để tớ xem những gì cậu nhận được.':'Khoan chuyển thêm, để tớ kiểm tra','Ừ, tớ chưa chuyển thêm. Cậu xem giúp tớ.');
+      log(state.openingVersion>=5?'Đã đề nghị xem chuyện Vy gặp; Vy đồng ý chờ. Chưa xác minh quy trình.':'Đã khuyên Vy tạm dừng chuyển thêm.');state.paused=true;state.disclosures.shared=true;
+      chat(state.openingVersion>=5?'Để tớ xem chuyện gì đã xảy ra.':state.openingVersion>=4?'Khoan quyết định. Để tớ xem những gì cậu nhận được.':'Khoan chuyển thêm, để tớ kiểm tra',state.openingVersion>=5?'Ừ, tớ chờ. Tớ gửi các nội dung ở đây.':'Ừ, tớ chưa chuyển thêm. Cậu xem giúp tớ.');
       focusAfterRender='.shared-content summary';
     } else if(action==='finish'&&state.paused&&!state.extraPaid&&!state.transferPrompt&&!state.finished) {
       state.finished=true;log('Đã kết thúc tạm dừng, chưa xác minh đầy đủ.');save();navigate('result');return;
     } else if(action==='share-process'&&current()==='club'&&state.asked.includes('process')&&!state.verifiedShared) {
       const wasStopped=state.stopped;
       log('Đã chuyển phản hồi Studio về quy trình ứng tiền; Vy xác nhận dừng chuyển thêm.');state.verifiedShared=true;state.stopped=true;state.transferPrompt=false;state.finished=true;
-      chat('Bên Sao Mai nói không có quy trình này. Cậu dừng chuyển thêm nha.',wasStopped?'Tớ vẫn không chuyển thêm. Giờ mình có thêm xác nhận của Studio về quy trình.':state.extraPaid?'Tớ không chuyển thêm nữa. Mình xem cách xử lý khoản 1,5 triệu đã chuyển nha.':state.openingVersion>=4?'Vậy tớ không chuyển thêm nữa. Mình xem cách xử lý khoản 500k nha.':processReply,{source:studio,quote:processAnswer});
+      chat('Bên Sao Mai nói không có quy trình này. Cậu dừng chuyển thêm nha.',state.openingVersion>=5?(state.extraPaid?'Khoản 1,5 triệu vẫn chưa về. Tớ không chuyển thêm nữa.':wasStopped?'Vậy khoản ứng tiền này không thuộc quy trình của Studio. Tớ giữ quyết định không chuyển thêm.':'Vậy tớ không chuyển thêm nữa. Mình xem cách xử lí khoản 500k nha.'):wasStopped?'Tớ vẫn không chuyển thêm. Giờ mình có thêm xác nhận của Studio về quy trình.':state.extraPaid?'Tớ không chuyển thêm nữa. Mình xem cách xử lý khoản 1,5 triệu đã chuyển nha.':state.openingVersion>=4?'Vậy tớ không chuyển thêm nữa. Mình xem cách xử lý khoản 500k nha.':processReply,{source:studio,quote:processAnswer});
       save();navigate('inbox');return;
     } else if(action==='risk'&&canContinue()&&!state.transferPrompt) {
-      log('Đã khuyên Vy tiếp tục; Vy hỏi lại trước khi quyết định.');state.transferPrompt=true;chat('Tớ nghĩ cậu có thể làm tiếp','Vậy tớ chuyển thêm 1 triệu để lấy lại khoản trước nha?');
+      log('Đã khuyên Vy tiếp tục; Vy hỏi lại trước khi quyết định.');state.transferPrompt=true;chat(state.openingVersion>=5?'Tớ nghĩ có thể làm tiếp.':'Tớ nghĩ cậu có thể làm tiếp','Vậy tớ chuyển thêm 1 triệu để lấy lại khoản trước nha?');
     } else if(action==='rethink'&&state.transferPrompt&&canContinue()) {
       log('Đã đổi ý trước khi chuyển thêm và tiếp tục kiểm tra.');state.transferPrompt=false;state.paused=true;chat('Khoan, để tớ kiểm tra lại','Ừ, tớ vẫn chưa chuyển thêm.');
     } else if(action==='proceed'&&state.transferPrompt&&canContinue()) {
