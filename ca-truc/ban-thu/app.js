@@ -2,10 +2,10 @@
   'use strict';
   const host = document.getElementById('app');
   const storage = window.frameElement?.caTrucStorage;
-  const CONTENT_VERSION='ca-vy-social-v1';
+  const CONTENT_VERSION='ca-vy-social-v2';
   const makeRunId=()=> 'VY-'+(window.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,12)).toUpperCase();
   const fresh = () => ({sourceTrackingVersion:1,runMeta:{id:makeRunId(),origin:'new',contentVersion:CONTENT_VERSION},reasonDraft:'',reasonSaved:null,view:'inbox', uiTrail:[], uiLastSource:null, uiChatScroll:0, uiFocusReturn:null, openingVersion:5, roleHintShown:false, sceneSent:[], dossierOpened:false, dossierIntro:null, dossierIntroOpen:false, dossierSelection:[], dossierDraft:null, dossierSent:[], dossierArchive:[], dossierSeen:[], receiptSavedTotal:null, supportIntro:null, supportOpened:false, supportFeedback:null, helpSeen:[], helpShared:[], helpDraft:null, reportDraft:null, reportSnapshot:null, dossierSnapshot:null, scrolls:{}, disclosures:{}, pendingTurn:null, studioVisited:false, review:null, taskReflection:false, reflectionUnread:false, timeline:[], legacy:null, selected:[], taskReturn:'recruiter', messages:[], seen:[], sent:[], asked:[], draft:null,
-    sharedReturn:'inbox', paused:false, stopped:false, verifiedShared:false, extraPaid:false,
+    sharedReturn:'inbox', uiSharedAtTurn:null, paused:false, stopped:false, verifiedShared:false, extraPaid:false,
     transferPrompt:false, finished:false, receiptSaved:false, chatSaved:false, reported:false,
     dossier:false, giangAsked:false});
   const saved = storage?.load();
@@ -145,9 +145,11 @@
   const save = () => storage?.save(state);
   const current = () => Object.hasOwn(panels,location.hash.slice(1))?location.hash.slice(1):'inbox';
   const total = () => state.extraPaid?'1.500.000đ':'500.000đ';
-  const canContinue = () => !state.extraPaid&&!state.stopped&&!state.finished;
-  const ready = () => state.finished||state.stopped||state.extraPaid;
-  const resultLink = () => ready()?go('result','Xem kết quả'):'';
+  // Viewing a summary (including a legacy `finished` flag) is not Vy's decision.
+  const decided = () => state.stopped||state.extraPaid;
+  const canContinue = () => !decided();
+  const ready = () => state.finished||decided()||state.paused||state.messages.length>0;
+  const resultLink = () => ready()?go('result',decided()?'Xem kết quả':'Xem tình hình hiện tại',decided()?'':'status-link'):'';
   function navigate(view) {
     if(current()===view) render();
     else location.hash='#'+view;
@@ -159,7 +161,7 @@
   function publisher(name,caption,view='') {
     const initials=name.includes('Giang')?'HG':name.includes('Ví học')?'VH':'SM';
     const content='<span class="mark school" aria-hidden="true">'+initials+'</span><span><b>'+e(name)+'</b><small>'+e(caption)+'</small></span>';
-    return view?'<a class="publisher source" href="#'+view+'">'+content+'</a>':'<div class="publisher source">'+content+'</div>';
+    return view?'<a class="publisher source" href="#'+view+'">'+content+'<span class="publisher-visit">Xem trang →</span></a>':'<div class="publisher source">'+content+'</div>';
   }
   function card(view,title,caption) {
     return '<a class="share-card" href="#'+view+'"><span><strong>'+e(title)+'</strong><small>'+e(caption)+'</small></span><span aria-hidden="true">›</span></a>';
@@ -232,7 +234,7 @@
       receiptFollowup()?go('post','Xem bài tuyển gốc'):state.seen.includes('post')&&state.messages.length?go('post','Mở lại bài tuyển gốc'):'';
     return actions(context,
       state.stopped||state.extraPaid?go('recover','Giúp Vy xử lý khoản đã chuyển'):'',
-      ready()?resultLink():'',state.paused&&!state.extraPaid&&!state.stopped&&!state.finished?button('Kết thúc tại đây · Chưa xác minh đầy đủ','finish'):'')+
+      resultLink())+
       replies+(follow?'<details class="optional-tools"><summary>Xem thêm · Bản chuẩn bị thông tin</summary>'+follow+'</details>':'');
   }
   function thread() {
@@ -248,6 +250,7 @@
           html+='<div class="opinion-tools">'+button('Xem lại nhận định','review',id)+'</div>';
         }
       });
+      if(sharedInThread()&&start===state.uiSharedAtTurn) html+=sharedGroup(true);
       if(i===state.messages.length-1) html+='<div class="next-actions">'+nextActions()+'</div>';
       html+='</section>';
     }
@@ -265,6 +268,15 @@
       open('post','Bài tuyển gốc Sao Mai Studio','post-attachment',
         '<div class="preview-author"><span class="mark school" aria-hidden="true">SM</span><div><strong>Bài tuyển gốc</strong><small>Sao Mai Studio</small></div></div><p class="mini-post">'+e(originalWork)+'</p>')+'</div>';
   }
+  function sharedInThread() {
+    return Number.isInteger(state.uiSharedAtTurn)&&state.uiSharedAtTurn>=0&&Boolean(state.messages[state.uiSharedAtTurn]?.sent);
+  }
+  function sharedGroup(compact=false) {
+    const open=state.disclosures.shared===true||(!state.messages.length&&state.disclosures.shared!==false);
+    const links=[['recruiter','Chat Hương Giang','Vy chia sẻ · Chỉ đọc'],['transactions','Giao dịch','Tiền nhận và tiền chuyển'],['tasks','Bảng nhiệm vụ','Hương Giang gửi cho Vy'],['post','Bài tuyển gốc','Sao Mai Studio']];
+    return '<details class="shared-content" data-disclosure="shared" '+(open?'open':'')+'><summary>Vy đã gửi</summary>'+
+      (compact?'<div class="shared-rail">'+links.map(([view,title,caption])=>'<a href="#'+view+'"><strong>'+e(title)+'</strong><small>'+e(caption)+'</small><span aria-hidden="true">→</span></a>').join('')+'</div>':sharedAttachments())+'</details>';
+  }
   function inbox() {
     const opening=bubble('Vy',state.openingVersion<3?'Tớ chuyển 500k rồi mà chưa nhận lại được. Bên đó bảo còn một bước nữa.':state.openingVersion>=5?'Tớ chuyển 500k rồi mà chưa nhận lại. Giờ chị ấy bảo chuyển thêm 1 triệu mới thanh toán.':'Tớ chuyển 500k rồi mà chưa nhận lại. Giờ họ bảo chuyển thêm 1 triệu mới thanh toán.')+
       bubble('Vy',state.openingVersion===1?'Tớ thấy không ổn, nhưng bỏ bây giờ thì mất luôn tiền à? Cậu xem giúp tớ với.':state.openingVersion<4?'Tớ thấy chuyện chuyển tiếp không ổn. Nhưng 500k là tiền tớ để dành. Nếu dừng thì khoản đó phải làm sao?':'Lần trước chị ấy trả tớ 45k thật. Hay tớ làm nốt để lấy lại tiền?');
@@ -276,37 +288,43 @@
       (!state.roleHintShown&&!long?'<p class="role-hint">Bạn là bạn của Vy. Giúp bạn ấy quyết định có chuyển thêm tiền hay không.</p>':'')+
       (long?'<details class="opening-history" data-disclosure="opening" '+(state.disclosures.opening?'open':'')+'><summary>Tin nhắn mở đầu</summary>'+opening+'</details>':opening)+
       (long?'':nextActions())+
-      '<details class="shared-content" data-disclosure="shared" '+((state.disclosures.shared===true||(!long&&state.disclosures.shared!==false))?'open':'')+'><summary>Vy đã gửi</summary>'+sharedAttachments()+'</details>'+
+      (sharedInThread()?'':sharedGroup())+
       '<div class="chat-thread">'+thread()+'</div><div class="composer-zone">'+composer+'</div></section></div>';
   }
   function recruiter() {
-    return '<h1>Đoạn chat Vy chia sẻ</h1><section class="conversation source-chat">'+publisher('Vy và Hương Giang','Bản xem lại · Chỉ đọc')+
+    const vy=text=>bubble('Vy',text,true);
+    return '<h1>Đoạn chat Vy chia sẻ</h1><section class="conversation source-chat shared-chat">'+publisher('Hương Giang','Vy chia sẻ · Chỉ đọc')+
       '<p class="chat-date">Hôm qua</p>'+bubble('Hương Giang','Chị tuyển cộng tác viên nội dung cho Sao Mai Studio.')+
-      bubble('Hương Giang','Em rà lỗi bản nháp nội dung này giúp chị nha.')+bubble('Vy','Em rà xong rồi ạ.')+
-      bubble('Hương Giang','Chị trả em 45k tiền làm thử rồi nhé.')+bubble('Vy','Em nhận được rồi ạ.')+
+      bubble('Hương Giang','Em rà lỗi bản nháp nội dung này giúp chị nha.')+vy('Em rà xong rồi ạ.')+
+      bubble('Hương Giang','Chị trả em 45k tiền làm thử rồi nhé.')+vy('Em nhận được rồi ạ.')+
       '<p class="chat-date" id="recruiter-today" tabindex="-1">Hôm nay</p>'+bubble('Hương Giang','Chị gửi em phần việc tiếp theo.')+
       card('task','Nhiệm vụ hỗ trợ đơn hàng','Hương Giang gửi cho Vy')+
-      bubble('Vy','Ủa, phần này phải chuyển tiền trước hả chị? Em tưởng mình làm nội dung.')+
+      vy('Ủa, phần này phải chuyển tiền trước hả chị? Em tưởng mình làm nội dung.')+
       bubble('Hương Giang','Đây là phần hỗ trợ đơn hàng bên chị giao thêm.')+
       '<div class="request-context" tabindex="-1" aria-label="Đoạn yêu cầu chuyển thêm và tin nhắn trước đó">'+
-      bubble('Vy','Em chuyển 500k rồi. Sao tiền chưa về ạ?')+
+      vy('Em chuyển 500k rồi. Sao tiền chưa về ạ?')+
       bubble('Hương Giang','Em cần làm tiếp bước 1 triệu mới thanh toán được.')+'</div>'+
-      (state.extraPaid?bubble('Vy','Em chuyển thêm 1 triệu rồi mà vẫn chưa nhận lại tiền.')+bubble('Hương Giang','Hồ sơ còn thiếu phí xử lý. Em chuyển thêm rồi chị hỗ trợ.'): '')+
+      (state.extraPaid?vy('Em chuyển thêm 1 triệu rồi mà vẫn chưa nhận lại tiền.')+bubble('Hương Giang','Hồ sơ còn thiếu phí xử lý. Em chuyển thêm rồi chị hỗ trợ.'): '')+
       '</section>'+actions(go('post','Kiểm tra quy trình từ bài tuyển gốc'),
         state.stopped?back():go('inbox','Trao đổi với Vy về việc dừng chuyển thêm'),
         !state.stopped&&state.sharedReturn==='club'?back():'')+
       actions(go('giang','Hỏi riêng Hương Giang'),go('report','Báo cáo tài khoản Hương Giang'));
   }
+  function transactionSlip(direction,amount,status,description,reference='',view='') {
+    const content='<span class="transaction-direction">'+e(direction)+'</span><strong class="transaction-amount">'+e(amount)+'</strong><span class="transaction-state">'+e(status)+'</span><p>'+e(description)+'</p>'+
+      (reference?'<small>Mã giao dịch mô phỏng: '+e(reference)+'</small>':'')+(view?'<span class="transaction-open">Xem biên lai →</span>':'');
+    return view?'<a class="transaction-slip" href="#'+view+'">'+content+'</a>':'<article class="transaction-slip">'+content+'</article>';
+  }
   function transactions() {
-    return '<h1>Lịch sử giao dịch Vy chia sẻ</h1><div class="history">'+
-      card('receipt','+45.000đ · Đã nhận','Tiền làm thử · Tiền đã vào ví')+
-      '<article class="slip"><strong>−500.000đ · Đã chuyển</strong><p>Ứng tiền làm nhiệm vụ · MP-500-042</p></article>'+
-      '<article class="slip"><strong>'+(state.extraPaid?'−1.000.000đ · Đã chuyển':'1.000.000đ · Chưa chuyển')+'</strong><p>Bước tiếp theo do Hương Giang yêu cầu</p></article></div>'+
+    return '<h1>Lịch sử giao dịch Vy chia sẻ</h1><p class="source-caption">Giao dịch mô phỏng · Ví của Vy</p><div class="transaction-list">'+
+      transactionSlip('Tiền nhận','+45.000đ','Đã nhận','Tiền công làm thử · Đã vào ví Vy','','receipt')+
+      transactionSlip('Tiền chuyển','−500.000đ','Đã chuyển','Ứng tiền làm nhiệm vụ','MP-500-042')+
+      transactionSlip(state.extraPaid?'Tiền chuyển':'Yêu cầu chuyển',state.extraPaid?'−1.000.000đ':'1.000.000đ',state.extraPaid?'Đã chuyển':'Chưa chuyển','Bước tiếp theo do Hương Giang yêu cầu')+'</div>'+
       '<p>Tổng đã chuyển '+total()+'. Chưa có khoản hoàn lại. Khoản 45.000đ là tiền công nhận trước đó.</p>'+actions(back());
   }
   function receipt() {
-    return '<h1>Biên lai 45k</h1><article class="slip">'+publisher('Ví học đường','Giao dịch mô phỏng')+
-      '<strong class="amount">+45.000đ</strong>'+pill('Đã nhận')+'<p>Tiền làm thử · Đã vào ví Vy</p></article>'+
+    return '<h1>Biên lai 45k</h1><article class="receipt-document"><header>'+publisher('Ví học đường','Giao dịch mô phỏng')+'</header><p class="transaction-direction">Tiền nhận</p>'+
+      '<strong class="amount">+45.000đ</strong><p class="transaction-state">Đã nhận · Đã vào ví Vy</p><dl><dt>Nội dung</dt><dd>Tiền công làm thử</dd><dt>Người nhận</dt><dd>Vy · Tài khoản mô phỏng</dd></dl></article>'+
       evidenceChoices('receipt')+actions(go('transactions','Về lịch sử giao dịch'),back());
   }
   function tasks() {
@@ -352,7 +370,7 @@
     return m?.supportKind?'<p class="support-reaction" tabindex="-1">Phản hồi của Vy đã có trong cuộc trò chuyện.</p>':'';
   }
   function supportExit() {
-    return actions(go('recover','Về hỗ trợ Vy'),button(ready()?'Xem tổng kết':'Kết thúc lượt tại đây','support-finish'),go('inbox','Về hộp thư Vy'));
+    return actions(go('recover','Về hỗ trợ Vy'),button(decided()?'Xem kết quả':'Xem tình hình hiện tại','support-finish','',decided()?'':'status-link'),go('inbox','Về hộp thư Vy'));
   }
   function recover() {
     const intro=state.messages[state.supportIntro];
@@ -364,7 +382,7 @@
       card('proofs',state.receiptSaved||state.chatSaved?'Xem lại tin nhắn và giao dịch':'Cùng Vy xem lại tin nhắn và giao dịch','Giữ yêu cầu tiền và chứng từ')+
       card('help',state.helpSeen.length?'Xem lại nơi hỗ trợ khoản đã chuyển':'Tìm nơi hỗ trợ khoản đã chuyển','Đọc hướng dẫn từ nguồn độc lập')+
       card('report',state.reported?'Xem lại báo cáo ViệtBook':'Báo cáo tài khoản trên ViệtBook','Đối tượng: tài khoản Hương Giang')+'</div>'+
-      actions(go('dossier','Xem bản chuẩn bị thông tin (tùy chọn)'),button(ready()?'Xem tổng kết':'Kết thúc lượt tại đây','support-finish'),go('inbox','Về hộp thư Vy'));
+      actions(go('dossier','Xem bản chuẩn bị thông tin (tùy chọn)'),button(decided()?'Xem kết quả':'Xem tình hình hiện tại','support-finish','',decided()?'':'status-link'),go('inbox','Về hộp thư Vy'));
   }
   function proofs() {
     return '<h1>Tin nhắn và giao dịch Vy chia sẻ</h1><p>Đã chuyển '+total()+'. Chưa xác nhận thu hồi.</p>'+supportReaction()+
@@ -893,7 +911,6 @@
       if(state.verifiedShared) reply='Studio đã nói không có quy trình ứng tiền này. Tớ không chuyển thêm nữa.';
       else if(state.stopped) reply='Tớ đã dừng chuyển thêm. Mình vẫn cần kiểm tra phần ứng tiền với Studio.';
       else if(state.extraPaid) reply='Tớ đã chuyển thêm rồi mà chưa được thanh toán. Mình kiểm tra lại với Studio nha.';
-      else if(state.finished) reply='Tớ vẫn đang chờ, chưa chuyển thêm. Mình kiểm tra tiếp nha.';
       chat((revising?'Tớ xem lại rồi… ':'')+item.options[choice],reply,item);
       Object.assign(state.messages[state.messages.length-2],{evidenceId:key,choice,revised:revising});
       log((revising?'Đã sửa nhận định về ':'Đã gửi ')+groupNames[key]+(key==='compare'?' (hai trích đoạn)':'')+' kèm nhận định “'+item.options[choice]+'”.');
@@ -901,9 +918,10 @@
     } else if(action==='pause'&&canContinue()&&!state.paused) {
       log(state.openingVersion>=5?'Đã đề nghị xem chuyện Vy gặp; Vy đồng ý chờ. Chưa xác minh quy trình.':'Đã khuyên Vy tạm dừng chuyển thêm.');state.paused=true;state.disclosures.shared=true;
       chat(state.openingVersion>=5?'Để tớ xem chuyện gì đã xảy ra.':state.openingVersion>=4?'Khoan quyết định. Để tớ xem những gì cậu nhận được.':'Khoan chuyển thêm, để tớ kiểm tra',state.openingVersion>=5?'Ừ, tớ chờ. Tớ gửi các nội dung ở đây.':'Ừ, tớ chưa chuyển thêm. Cậu xem giúp tớ.');
-      focusAfterRender='.shared-content summary';
-    } else if(action==='finish'&&state.paused&&!state.extraPaid&&!state.transferPrompt&&!state.finished) {
-      state.finished=true;log('Đã kết thúc tạm dừng, chưa xác minh đầy đủ.');save();navigate('result');return;
+      state.uiSharedAtTurn=state.pendingTurn;
+      if(current()==='inbox') focusAfterRender='.shared-content summary';
+    } else if(action==='finish'&&state.paused&&!state.transferPrompt) {
+      save();navigate('result');return;
     } else if(action==='share-process'&&current()==='club'&&state.asked.includes('process')&&!state.verifiedShared) {
       const wasStopped=state.stopped;
       log('Đã chuyển phản hồi Studio về quy trình ứng tiền; Vy xác nhận dừng chuyển thêm.');state.verifiedShared=true;state.stopped=true;state.transferPrompt=false;state.finished=true;
@@ -913,6 +931,8 @@
       log('Đã khuyên Vy tiếp tục; Vy hỏi lại trước khi quyết định.');state.transferPrompt=true;chat(state.openingVersion>=5?'Tớ nghĩ có thể làm tiếp.':'Tớ nghĩ cậu có thể làm tiếp','Vậy tớ chuyển thêm 1 triệu để lấy lại khoản trước nha?');
     } else if(action==='rethink'&&state.transferPrompt&&canContinue()) {
       log('Đã đổi ý trước khi chuyển thêm và tiếp tục kiểm tra.');state.transferPrompt=false;state.paused=true;chat('Khoan, để tớ kiểm tra lại','Ừ, tớ vẫn chưa chuyển thêm.');
+      state.uiSharedAtTurn=state.pendingTurn;state.disclosures.shared=true;
+      if(current()==='inbox') focusAfterRender='.shared-content summary';
     } else if(action==='proceed'&&state.transferPrompt&&canContinue()) {
       log('Đã xác nhận lời khuyên; Vy chuyển thêm 1.000.000đ. Tổng đã chuyển 1.500.000đ, chưa thu hồi.');state.transferPrompt=false;state.extraPaid=true;state.finished=false;
       state.receiptSaved=false;state.chatSaved=false;
@@ -968,7 +988,6 @@
       supportChat('Tớ gửi báo cáo tài khoản Hương Giang trên ViệtBook rồi.',
         'Ừ, báo cáo đã gửi. Mình còn phải theo hướng hỗ trợ khoản tiền; báo cáo này chưa làm tiền về.','report');
     } else if(action==='support-finish'&&['recover','proofs','help','bankHelp','policeHelp','dossier','report'].includes(current())) {
-      if(!state.finished) {state.finished=true;log('Đã xem kết thúc tại giai đoạn hỗ trợ.');}
       save();navigate('result');return;
     }
     else if(action==='ask-giang'&&current()==='giang'&&!state.giangAsked) {state.giangAsked=true;log('Đã hỏi riêng Hương Giang; đây là lời của bên đang yêu cầu tiền.');}
