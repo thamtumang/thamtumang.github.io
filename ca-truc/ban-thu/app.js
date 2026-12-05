@@ -769,12 +769,12 @@
     save();
     const sourceOpen=!['inbox','result'].includes(view);
     if(sourceOpen) state.uiLastSource=view;
-    const sourceTitles={...viewNames,club:'Hộp thư Sao Mai Studio',page:'Trang Sao Mai Studio',giang:'Hội thoại riêng · Hương Giang',recover:'Hỗ trợ Vy',proofs:'Giữ bằng chứng',help:'Nguồn hướng dẫn',bankHelp:'Hướng dẫn ngân hàng',policeHelp:'Hướng dẫn trình báo',dossier:'Bản chuẩn bị thông tin · Tùy chọn',report:'Báo cáo tài khoản Hương Giang'};
+    const sourceTitles={...viewNames,recruiter:'Hương Giang · Vy chia sẻ · Chỉ đọc',club:'Hộp thư Sao Mai Studio',page:'Trang Sao Mai Studio',giang:'Hội thoại riêng · Hương Giang',recover:'Hỗ trợ Vy',proofs:'Giữ bằng chứng',help:'Nguồn hướng dẫn',bankHelp:'Hướng dẫn ngân hàng',policeHelp:'Hướng dẫn trình báo',dossier:'Bản chuẩn bị thông tin · Tùy chọn',report:'Báo cáo tài khoản Hương Giang'};
     host.innerHTML='<header class="top"><a class="brand" href="#inbox"><span class="brand-mark" aria-hidden="true">v</span>ViệtBook <small>Tin nhắn</small></a><nav>'+button('Chơi lại','reset')+'</nav></header>'+
       '<div class="shell hub-shell">'+
       (window.frameElement?.caTrucRevised?'<p class="notice">Ca Vy có kịch bản mới. Lượt giữ ca cũ được lưu riêng, lượt này bắt đầu lại.</p>':'')+
       '<div class="hub-layout '+(sourceOpen?'has-source':'')+'"><section class="surface vy-main '+(view==='result'?'result':'inbox')+'" aria-label="Cuộc trò chuyện với Vy">'+(view==='result'?summary():inbox())+'</section>'+
-      (sourceOpen?'<section class="source-pane" aria-label="Nguồn đang xem"><header class="source-toolbar">'+
+      (sourceOpen?'<section class="source-pane" aria-label="Nguồn đang xem"><header class="source-toolbar'+(view==='recruiter'?' shared-chat-toolbar':'')+'">'+
         (state.uiTrail.length?button('← Nguồn trước','source-back'):'')+'<strong>'+e(sourceTitles[view]||view)+'</strong>'+button('Về chat Vy','close-source')+'</header>'+
         '<div class="source-body '+view+'" tabindex="-1">'+panels[view]()+'</div></section>':'')+
       '</div><footer>Mạng xã hội giả lập. Giao dịch, báo cáo và liên hệ đều là mô phỏng.</footer></div>';
