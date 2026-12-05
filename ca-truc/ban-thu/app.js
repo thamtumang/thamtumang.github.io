@@ -2,15 +2,17 @@
   'use strict';
   const host = document.getElementById('app');
   const storage = window.frameElement?.caTrucStorage;
-  const CONTENT_VERSION='ca-vy-learning-v3';
+  const CONTENT_VERSION='ca-vy-learning-v4';
   const makeRunId=()=> 'VY-'+(window.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,12)).toUpperCase();
-  const fresh = () => ({runMeta:{id:makeRunId(),origin:'new',contentVersion:CONTENT_VERSION},reasonDraft:'',reasonSaved:null,view:'inbox', uiTrail:[], uiLastSource:null, uiChatScroll:0, uiFocusReturn:null, openingVersion:4, sceneSent:[], dossierOpened:false, dossierIntro:null, dossierIntroOpen:false, dossierSelection:[], dossierDraft:null, dossierSent:[], dossierArchive:[], dossierSeen:[], receiptSavedTotal:null, supportIntro:null, supportOpened:false, supportFeedback:null, helpSeen:[], helpShared:[], helpDraft:null, reportDraft:null, reportSnapshot:null, dossierSnapshot:null, scrolls:{}, disclosures:{}, pendingTurn:null, studioVisited:false, review:null, taskReflection:false, reflectionUnread:false, timeline:[], legacy:null, selected:[], taskReturn:'recruiter', messages:[], seen:[], sent:[], asked:[], draft:null,
+  const fresh = () => ({sourceTrackingVersion:1,runMeta:{id:makeRunId(),origin:'new',contentVersion:CONTENT_VERSION},reasonDraft:'',reasonSaved:null,view:'inbox', uiTrail:[], uiLastSource:null, uiChatScroll:0, uiFocusReturn:null, openingVersion:4, sceneSent:[], dossierOpened:false, dossierIntro:null, dossierIntroOpen:false, dossierSelection:[], dossierDraft:null, dossierSent:[], dossierArchive:[], dossierSeen:[], receiptSavedTotal:null, supportIntro:null, supportOpened:false, supportFeedback:null, helpSeen:[], helpShared:[], helpDraft:null, reportDraft:null, reportSnapshot:null, dossierSnapshot:null, scrolls:{}, disclosures:{}, pendingTurn:null, studioVisited:false, review:null, taskReflection:false, reflectionUnread:false, timeline:[], legacy:null, selected:[], taskReturn:'recruiter', messages:[], seen:[], sent:[], asked:[], draft:null,
     sharedReturn:'inbox', paused:false, stopped:false, verifiedShared:false, extraPaid:false,
     transferPrompt:false, finished:false, receiptSaved:false, chatSaved:false, reported:false,
     dossier:false, giangAsked:false});
   const saved = storage?.load();
   let state = {...fresh(), ...saved};
   if(saved&&!Object.hasOwn(saved,'runMeta')) state.runMeta=null;
+  // Coverage is only guaranteed for runs started with this explicit metadata.
+  if(saved&&!Object.hasOwn(saved,'sourceTrackingVersion')) state.sourceTrackingVersion=null;
   // Keep the original opening on existing payment-v1 runs; never rewrite their history.
   if(saved&&!Object.hasOwn(saved,'openingVersion')) state.openingVersion=1;
   // Older payment-v1 saves have no ordered event log. Keep their facts separate.
@@ -564,7 +566,8 @@
     return {
       outcome:{kind:ending.kind,title:ending.title,amount:ending.amount,stopped:state.stopped,paused:state.paused,verifiedShared:state.verifiedShared,extraPaid:state.extraPaid},
       events:[...state.timeline],legacyHistory:Boolean(state.legacy),
-      opened:state.seen.map(id=>viewNames[id]||id),
+      sourceTrackingVersion:state.sourceTrackingVersion,
+      opened:state.seen.filter(id=>Object.hasOwn(viewNames,id)).map(id=>viewNames[id]),
       studioQuestions:state.asked.map(id=>({question:id==='post'?postQuestion:processQuestion,answer:id==='post'?postAnswer:processAnswer})),
       processForwarded:state.verifiedShared,interpretations,
       unmatchedEvidenceFlags:[...new Set(state.sent.map(token=>token.split('-')[0]).filter(id=>Object.hasOwn(groupNames,id)&&!state.messages.some(m=>m.sent&&messageEvidence(m)===id)))].map(id=>groupNames[id]),
@@ -575,12 +578,29 @@
         dossierSaved:state.dossier,dossierAmount:state.dossierSnapshot?.amount||null,dossierSentCount:state.dossierSent.length}
     };
   }
-  const reasonStale = () => Boolean(state.reasonSaved&&JSON.stringify(state.reasonSaved.context)!==JSON.stringify(caseContext()));
+  // Coverage metadata is not a gameplay change; do not stale an old reason merely on upgrade.
+  const contextFacts = data => {const {sourceTrackingVersion,...facts}=data;return facts;};
+  const reasonStale = () => Boolean(state.reasonSaved&&JSON.stringify(contextFacts(state.reasonSaved.context))!==JSON.stringify(contextFacts(caseContext())));
   const canSaveReason = () => Boolean(state.reasonDraft.trim()&&(!state.reasonSaved||state.reasonDraft!==state.reasonSaved.text||reasonStale()));
   function reasonStatus() {
     if(!state.reasonSaved) return state.reasonDraft?'Đang soạn · Chưa lưu lí do.':'Chưa lưu lí do.';
     if(state.reasonDraft!==state.reasonSaved.text) return 'Đang soạn thay đổi · Chưa lưu. Lí do đã lưu vẫn được giữ.';
     return reasonStale()?'Lí do đã lưu thuộc diễn biến trước; chưa lưu theo diễn biến hiện tại.':'Đã lưu lí do cho diễn biến hiện tại.';
+  }
+  function formatSavedReasonTime(value) {
+    if(typeof value!=='string') return null;
+    const match=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,3})?(Z|[+-](\d{2}):(\d{2}))$/.exec(value);
+    if(!match) return null;
+    const [,year,month,day,hour,minute,second,zone,offsetHour,offsetMinute]=match;
+    if(+month<1||+month>12||+day<1||+day>new Date(Date.UTC(+year,+month,0)).getUTCDate()||+hour>23||+minute>59||+second>59||zone!=='Z'&&(+offsetHour>23||+offsetMinute>59)) return null;
+    const date=new Date(value);if(!Number.isFinite(date.getTime())) return null;
+    const parts=Object.fromEntries(new Intl.DateTimeFormat('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}).formatToParts(date).map(item=>[item.type,item.value]));
+    return parts.hour+':'+parts.minute+':'+parts.second+', ngày '+parts.day+'/'+parts.month+'/'+parts.year+' · Giờ Việt Nam';
+  }
+  function reasonSaveTime(record) {
+    const text=formatSavedReasonTime(record.savedAt);
+    return '<p>Thời điểm lưu lí do: '+e(text||'không có dữ liệu')+'.</p>'+
+      (typeof record.savedAt==='string'&&record.savedAt?'<details class="reason-time-origin"><summary>Timestamp gốc để đối chiếu</summary><p class="text">'+e(record.savedAt)+'</p></details>':'');
   }
   function reflectionEditor() {
     const record=state.reasonSaved,stale=reasonStale();
@@ -589,7 +609,7 @@
       '<textarea id="decision-reason" data-reason-draft maxlength="500" rows="4" aria-describedby="reason-context-label reason-counter">'+e(state.reasonDraft)+'</textarea>'+
       '<p class="small" id="reason-counter">'+state.reasonDraft.length+'/500 kí tự</p><p class="small">Không cần ghi tên, lớp hoặc thông tin cá nhân.</p>'+
       '<p class="reason-status" role="status" tabindex="-1">'+e(reasonStatus())+'</p>'+actions('<button type="button" data-action="save-reason" '+(!canSaveReason()?'disabled':'')+'>'+e(stale?'Lưu lí do theo diễn biến hiện tại':'Lưu lí do')+'</button>')+
-      (record?'<details class="reason-saved"><summary>Xem lí do đã lưu</summary><pre>'+e(record.text)+'</pre><p>Ngữ cảnh lúc lưu: '+e(record.context.outcome.title)+' · '+e(record.context.outcome.amount)+' đã chuyển, chưa xác nhận thu hồi.</p></details>':'')+
+      (record?'<details class="reason-saved"><summary>Xem lí do đã lưu</summary><pre>'+e(record.text)+'</pre><p>Ngữ cảnh lúc lưu: '+e(record.context.outcome.title)+' · '+e(record.context.outcome.amount)+' đã chuyển, chưa xác nhận thu hồi.</p>'+reasonSaveTime(record)+'</details>':'')+
       (stale?'<p class="notice">Lí do đã lưu được ghi trước những thay đổi tiếp theo của lượt. Bản cũ giữ ngữ cảnh lúc lưu; chưa gắn với kết quả mới.</p>':'')+'</div></details>';
   }
   function updateReasonDraft(value) {
@@ -608,10 +628,12 @@
       '<h2>Diễn biến theo thứ tự được lưu</h2><p>Chỉ liệt kê lịch sử hiện có; không dựng thêm sự kiện hoặc thời điểm.</p>'+
       (data.legacyHistory?'<p class="note">Lượt cũ thiếu lịch sử thứ tự đầy đủ. Các dấu trạng thái bên dưới không được xếp thành chuỗi trước/sau.</p>':'')+
       (data.events.length?'<ol>'+data.events.map(text=>'<li>'+e(text)+'</li>').join('')+'</ol>':'<p>Không có dữ liệu về thứ tự hành động được lưu.</p>')+
-      '<h2>Nguồn đã mở</h2>'+resultList(data.opened,'Chưa ghi nhận mở nguồn trong ca; với lượt cũ có thể thiếu dữ liệu.')+
+      '<h2>Nguồn thông tin đã mở để tìm hiểu tình huống</h2><p>Mục này theo dõi bài tuyển, đoạn chat Vy chia sẻ, lịch sử giao dịch, biên lai 45k, bảng và thẻ nhiệm vụ. Mở nguồn chưa xác nhận đã đọc đầy đủ hoặc hiểu đúng. Lưu chứng cứ và mở/gửi hướng dẫn hỗ trợ được ghi riêng ở phần ứng phó.</p>'+
+      (data.sourceTrackingVersion!==1&&data.opened.length?'<p class="note">Lượt cũ chưa có dữ liệu ghi nhận đầy đủ; chỉ liệt kê các nguồn còn được ghi nhận.</p>':'')+
+      resultList(data.opened,data.sourceTrackingVersion===1?'Chưa ghi nhận mở các nguồn thuộc mục này.':'Không đủ dữ liệu để xác định các nguồn đã mở.')+
       '<h2>Câu hỏi đã gửi Studio và câu trả lời đã nhận</h2>'+(data.studioQuestions.length?data.studioQuestions.map(item=>'<article><p><b>Đã hỏi:</b> '+e(item.question)+'</p><p><b>Studio trả lời:</b> '+e(item.answer)+'</p></article>').join(''):'<p>Chưa ghi nhận câu hỏi đã gửi Studio.</p>')+
       '<p><b>Chuyển phản hồi quy trình cho Vy:</b> '+(data.processForwarded?'Đã gửi.':'Chưa ghi nhận gửi.')+'</p><p>Studio chỉ xác nhận quy trình của Studio; danh tính thật người đứng sau tài khoản Hương Giang chưa được xác minh.</p>'+
-      '<h2>Nhận định đã gửi Vy</h2>'+(data.interpretations.length?data.interpretations.map(item=>'<article><p><b>'+e(item.revised?'Đã sửa ý':'Đã gửi')+' · '+e(item.source)+'</b></p>'+(item.sources.length?'<p>Nguồn kèm: '+e(item.sources.join('; '))+'</p>':'')+'<p class="text">'+e(item.text)+'</p></article>').join(''):'<p>Không có tin nhận định đã gửi trong dữ liệu hội thoại còn lưu.</p>')+
+      '<h2>Nhận định kèm căn cứ đã gửi Vy</h2>'+(data.interpretations.length?data.interpretations.map(item=>'<article><p><b>'+e(item.revised?'Đã sửa ý':'Đã gửi')+' · '+e(item.source)+'</b></p>'+(item.sources.length?'<p>Nguồn kèm: '+e(item.sources.join('; '))+'</p>':'')+'<p class="text">'+e(item.text)+'</p></article>').join(''):'<p>Chưa ghi nhận nhận định kèm căn cứ được gửi cho Vy.</p>')+
       (data.unmatchedEvidenceFlags.length?'<p class="note">Lượt cũ chỉ có dấu đã gửi cho '+e(data.unmatchedEvidenceFlags.join('; '))+', thiếu tin/metadata để xác định đầy đủ lời nhận định và thứ tự.</p>':'')+
       '<h2>Ứng phó đã thực hiện</h2>'+resultList([
         s.receiptSaved?'Đã lưu chứng từ khoản chuyển hiện tại.':s.receiptSavedTotal?'Đã lưu chứng từ ở mốc '+s.receiptSavedTotal+'; chưa lưu đủ chứng từ hiện tại.':'Chưa ghi nhận lưu chứng từ chuyển tiền.',
@@ -644,8 +666,8 @@
       '<p>Ngữ cảnh bắt đầu: Vy đã chuyển 500.000đ và chưa nhận lại. Người chơi nhập vai bạn của Vy. Tất cả giao dịch, liên hệ và báo cáo đều là mô phỏng.</p>'+
       contextReport(data)+'<h2>Nháp và lựa chọn chưa xác nhận</h2>'+resultList(pending,'Không ghi nhận nháp hoặc lựa chọn đang chờ xác nhận.')+
       '<h2>Lí do quyết định</h2><p>Lí do được ghi sau khi đã xem phản hồi của ca. Đây là phản tư sau chơi, không phải bài đo tự lập luận trước gợi ý.</p>'+
-      (record?'<pre>'+e(record.text)+'</pre><p>Thời điểm bấm lưu: '+e(record.savedAt||'không có dữ liệu')+'.</p><p>'+e(reasonStale()?'Lí do này được lưu trước những thay đổi sau đó; không gắn tự động với kết quả hiện tại.':'Lí do này được lưu theo ngữ cảnh hiện tại.')+'</p>'+
-        '<details class="snapshot"><summary>Ngữ cảnh tại thời điểm lưu lí do</summary>'+contextReport(record.context)+'</details>':'<p>Chưa lưu lí do. Không xuất nội dung đang viết như lí do đã lưu.</p>')+
+      (record?'<pre>'+e(record.text)+'</pre>'+reasonSaveTime(record)+'<p>'+e(reasonStale()?'Lí do này được lưu trước những thay đổi sau đó; không gắn tự động với kết quả hiện tại.':'Lí do này được lưu theo ngữ cảnh hiện tại.')+'</p>'+
+        '<details class="snapshot"><summary>Ngữ cảnh tại thời điểm lưu lí do</summary>'+reasonSaveTime(record)+contextReport(record.context)+'</details>':'<p>Chưa lưu lí do. Không xuất nội dung đang viết như lí do đã lưu.</p>')+
       '<p class="note">Mở nguồn không đồng nghĩa xác minh; mở hướng dẫn không phải đã liên hệ; báo cáo ViệtBook không phải trình báo. Không suy ra năng lực từ nhánh chơi, tốc độ hoặc số lần bấm.</p></body></html>';
   }
   function downloadResult() {
