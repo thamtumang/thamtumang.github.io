@@ -2,7 +2,7 @@
   'use strict';
   const host = document.getElementById('app');
   const storage = window.frameElement?.caTrucStorage;
-  const CONTENT_VERSION='ca-vy-learning-v2';
+  const CONTENT_VERSION='ca-vy-learning-v3';
   const makeRunId=()=> 'VY-'+(window.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,12)).toUpperCase();
   const fresh = () => ({runMeta:{id:makeRunId(),origin:'new',contentVersion:CONTENT_VERSION},reasonDraft:'',reasonSaved:null,view:'inbox', uiTrail:[], uiLastSource:null, uiChatScroll:0, uiFocusReturn:null, openingVersion:4, sceneSent:[], dossierOpened:false, dossierIntro:null, dossierIntroOpen:false, dossierSelection:[], dossierDraft:null, dossierSent:[], dossierArchive:[], dossierSeen:[], receiptSavedTotal:null, supportIntro:null, supportOpened:false, supportFeedback:null, helpSeen:[], helpShared:[], helpDraft:null, reportDraft:null, reportSnapshot:null, dossierSnapshot:null, scrolls:{}, disclosures:{}, pendingTurn:null, studioVisited:false, review:null, taskReflection:false, reflectionUnread:false, timeline:[], legacy:null, selected:[], taskReturn:'recruiter', messages:[], seen:[], sent:[], asked:[], draft:null,
     sharedReturn:'inbox', paused:false, stopped:false, verifiedShared:false, extraPaid:false,
@@ -648,12 +648,9 @@
         '<details class="snapshot"><summary>Ngữ cảnh tại thời điểm lưu lí do</summary>'+contextReport(record.context)+'</details>':'<p>Chưa lưu lí do. Không xuất nội dung đang viết như lí do đã lưu.</p>')+
       '<p class="note">Mở nguồn không đồng nghĩa xác minh; mở hướng dẫn không phải đã liên hệ; báo cáo ViệtBook không phải trình báo. Không suy ra năng lực từ nhánh chơi, tốc độ hoặc số lần bấm.</p></body></html>';
   }
-  let resultDownloadURL=null;
   function downloadResult() {
     if(!state.runMeta) {state.runMeta={id:makeRunId(),origin:'export',contentVersion:null};save();}
-    if(resultDownloadURL) URL.revokeObjectURL(resultDownloadURL);
-    resultDownloadURL=URL.createObjectURL(new Blob(['\ufeff',exportResultHTML()],{type:'text/html;charset=utf-8'}));
-    const link=document.createElement('a');link.href=resultDownloadURL;link.download='tham-tu-mang-'+state.runMeta.id.replace(/[^a-zA-Z0-9-]/g,'')+'.html';
+    const link=document.createElement('a');link.href='data:text/html;charset=utf-8,'+encodeURIComponent('\ufeff'+exportResultHTML());link.download='tham-tu-mang-'+state.runMeta.id.replace(/[^a-zA-Z0-9-]/g,'')+'.html';
     link.textContent='Tải lại tệp vừa tạo';
     const status=host.querySelector('.download-status');
     if(status) {status.textContent='Đã tạo tệp HTML. Đây không phải nộp bài trực tuyến. ';status.appendChild(link);}
