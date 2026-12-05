@@ -648,12 +648,17 @@
         '<details class="snapshot"><summary>Ngữ cảnh tại thời điểm lưu lí do</summary>'+contextReport(record.context)+'</details>':'<p>Chưa lưu lí do. Không xuất nội dung đang viết như lí do đã lưu.</p>')+
       '<p class="note">Mở nguồn không đồng nghĩa xác minh; mở hướng dẫn không phải đã liên hệ; báo cáo ViệtBook không phải trình báo. Không suy ra năng lực từ nhánh chơi, tốc độ hoặc số lần bấm.</p></body></html>';
   }
+  let resultDownloadURL=null;
   function downloadResult() {
     if(!state.runMeta) {state.runMeta={id:makeRunId(),origin:'export',contentVersion:null};save();}
-    const url=URL.createObjectURL(new Blob(['\ufeff',exportResultHTML()],{type:'text/html;charset=utf-8'}));
-    const link=document.createElement('a');link.href=url;link.download='tham-tu-mang-'+state.runMeta.id.replace(/[^a-zA-Z0-9-]/g,'')+'.html';
-    document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
-    const status=host.querySelector('.download-status');if(status)status.textContent='Đã tạo tệp tải về trên máy. Đây không phải nộp bài trực tuyến.';
+    if(resultDownloadURL) URL.revokeObjectURL(resultDownloadURL);
+    resultDownloadURL=URL.createObjectURL(new Blob(['\ufeff',exportResultHTML()],{type:'text/html;charset=utf-8'}));
+    const link=document.createElement('a');link.href=resultDownloadURL;link.download='tham-tu-mang-'+state.runMeta.id.replace(/[^a-zA-Z0-9-]/g,'')+'.html';
+    link.textContent='Tải lại tệp vừa tạo';
+    const status=host.querySelector('.download-status');
+    if(status) {status.textContent='Đã tạo tệp HTML. Đây không phải nộp bài trực tuyến. ';status.appendChild(link);}
+    else document.body.appendChild(link);
+    link.click();if(!status)link.remove();
   }
 
   function summary() {
