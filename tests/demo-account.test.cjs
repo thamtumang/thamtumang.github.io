@@ -68,6 +68,20 @@ function fixture(online = false) {
   assert.deepEqual(JSON.parse(JSON.stringify(store.caTrucStorage().load())), previousCase);
   assert.equal((await store.loadSave()).hp, 72);
   console.log('PASS: versioned Ca Vy saves, old save retention, guest restart and account isolation.');
+  const archivedVy = { scenario: 'payment-v1', messages: [{ text: 'Tin Vy lưu trữ' }], dossier: true };
+  store.caTrucStorage('payment-v1').save(archivedVy);
+  store.caTrucStorage('gift-game-v1').save({ scenario: 'gift-game-v1', infoSent: true });
+  await store.logout();store.guest();
+  assert.equal(store.caTrucStorage('gift-game-v1').load(), null);
+  store.caTrucStorage('gift-game-v1').save({ scenario: 'gift-game-v1', codeSent: true });
+  assert.equal(store.caTrucStorage('gift-game-v1').load().codeSent, true);
+  await store.logout();await store.login('student_demo', 'Student123');
+  assert.equal(store.caTrucStorage('gift-game-v1').load().infoSent, true);
+  store.caTrucStorage('gift-game-v1').save(null);
+  assert.deepEqual(JSON.parse(JSON.stringify(store.caTrucStorage('payment-v1').load())), archivedVy);
+  assert.equal((await store.loadSave()).hp, 72);
+  console.log('PASS: gift storage resumes by account, starts clean for guests, resets independently and preserves payment-v1 plus original progress.');
+
 
   const cloud = fixture(true);
   await cloud.store.init();
@@ -84,3 +98,4 @@ function fixture(online = false) {
   assert.equal(cloud.calls.signIn, 1);
   console.log('PASS: demo login, wrong password, reserved name, isolated saves, leaderboard exclusion, normal login, cloud bypass without Firestore writes.');
 })().catch(error => { console.error(error); process.exitCode = 1; });
+

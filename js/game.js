@@ -444,19 +444,18 @@
     // Focusing or restoring an existing window must not reload the active case.
     if (body.querySelector('iframe')) return;
     const frame = document.createElement('iframe');
-    frame.caTrucStorage = Store.caTrucStorage('payment-v1');
+    frame.caTrucStorage = Store.caTrucStorage('gift-game-v1');
     // Reuse the window close path; the case storage keeps the current session.
     frame.caTrucClose = () => { WM.close('caTruc'); $('#icons [data-app="caTruc"]')?.focus(); };
-    frame.caTrucRevised = !frame.caTrucStorage.load() && Boolean(Store.caTrucStorage('sao-mai-v2').load());
-    frame.title = 'Ca trực an toàn số: Ca của Vy';
-    frame.src = './ca-truc/ban-thu/?v=ca-vy-social-v2a';
+    frame.title = 'Ca trực: Quà tặng trong game';
+    frame.src = './ca-truc/qua-tang/?v=dao-sao-gift-v1';
     frame.style.cssText = 'display:block;flex:1;min-height:0;width:100%;border:0';
     body.appendChild(frame);
   }
 
   /* ---------------- Các ứng dụng ---------------- */
   const APPS = {
-    caTruc: { title: 'Ca trực an toàn số · Bản thử', short: 'Ca trực', icon: 'caTruc', w: 1120, h: 740, openMaximized: true, render: renderCaTruc },
+    caTruc: { title: 'Ca trực · Quà tặng trong game', short: 'Ca trực', icon: 'caTruc', w: 1120, h: 740, openMaximized: true, render: renderCaTruc },
     inbox: { title: 'Hộp thư vụ án', short: 'Hộp thư', icon: 'inbox', w: 640, h: 600, render: renderInbox },
     vietbook: { title: 'ViệtBook', short: 'ViệtBook', icon: 'vietbook', w: 720, h: 660, render: renderVietBook },
     badges: { title: 'Sổ Huy hiệu', short: 'Sổ Huy hiệu', icon: 'badges', w: 700, h: 620, render: renderBadges },
@@ -1376,5 +1375,6 @@
 
   boot();
 })();
+
 
 
