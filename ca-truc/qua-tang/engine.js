@@ -1,6 +1,6 @@
 (function(root){
  'use strict';
- const ID='gift-game-v1',VERSION='dao-sao-gift-v1';
+ const ID='gift-game-v1',VERSION='dao-sao-gift-v1a';
  const sender='Hỗ trợ Đảo Sao',senderId='dao-sao-helper-07';
  const eventText='Quà Chào Sao: 200 sao và khung ảnh Sao Biển. Nhận tại mục Sự kiện trong game Đảo Sao. Không cần mở trang nhận quà khác, gửi mật khẩu hoặc mã xác thực qua tin nhắn riêng.';
  const answer='Quà Chào Sao được nhận ngay tại mục Sự kiện trong game. Đảo Sao không yêu cầu gửi mật khẩu hoặc mã xác thực qua tin nhắn để nhận quà. Câu trả lời này xác nhận quy trình; chúng tôi chưa xác định người đứng sau tài khoản đã nhắn bạn.';
