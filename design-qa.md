@@ -66,3 +66,9 @@ Các khác biệt thương hiệu/ảnh/kịch bản, không lấy thanh điểm
 - [x] Không còn lỗi P0/P1/P2 có thể hành động trong phạm vi các màn đã kiểm; các giới hạn thiết bị nêu riêng.
 
 final result: passed
+
+## Xác nhận đường chơi sau phát hành
+
+Commit mã `01702dfbc6b2a58ebb227de8d89a9a24ae4c9332`, runtime `dao-sao-gift-v2a`, đã trực tiếp thấy qua `game-goc.html → khách → nhấp đúp Ca trực`. Iframe thật 1363×853: không tràn ngang/dọc; chân cột trái kết thúc ở y=833, nằm trong khung. Ảnh `/workspace/shared/gift-v2-qa/live-game-goc.jpg`.
+
+Đã thực hiện thêm trên đường thật: kiểm tra → Sự kiện → tắt chuyển động → Về desktop → mở lại. Màn Sự kiện và motionOff vẫn giữ; dừng → chơi lại vẫn giữ motionOff. Sau kiểm đã trả game về mở đầu và bật lại hiệu ứng.
