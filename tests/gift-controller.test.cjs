@@ -12,3 +12,9 @@ action('send-info');assert.equal(persisted.infoSent,true);action('send-code',2);
 action('send-code',0);assert.equal(persisted.codeSent,true);assert.equal(persisted.view,'chat');action('request-support',2);assert.equal(persisted.view,'chat');
 assert.equal(persisted.events.filter(x=>x.id==='incident').length,1);
 console.log('PASS: controller ignores replacement-button second clicks and still accepts explicit keyboard activation.');
+
+// Visual preferences never count as a decision and survive a scenario replay.
+const eventCount=persisted.events.length;action('motion');assert.equal(persisted.motionOff,true);assert.equal(persisted.events.length,eventCount);assert.equal(persisted.codeSent,true);
+action('reset');assert.equal(persisted.motionOff,true);assert.equal(persisted.events.length,0);assert.equal(persisted.infoSent,false);
+action('motion');assert.equal(persisted.motionOff,false);
+console.log('PASS: motion preference is separate from scenario decisions and survives replay.');

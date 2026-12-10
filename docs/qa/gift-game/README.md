@@ -1,3 +1,15 @@
+# Quà tặng trong game — giao diện V2
+
+Bản hiện tại: `dao-sao-gift-v2a`. Đã làm lại giao diện theo nguồn Không Một Mình được mở và chơi trực tiếp: cột thương hiệu/QR/nhân vật, khung chat tím bo tròn, nền chấm, hình quà, chữ lớn, nút lựa chọn, hiệu ứng tin nhắn/mở nguồn/gửi dữ liệu. Mobile giữ hành động dưới vùng hội thoại cuộn. Có nút giảm chuyển động và giữ lựa chọn này khi chơi lại.
+
+Đường chơi: https://thamtumang.github.io/game-goc.html → Chơi thử không cần tài khoản → nhấp đúp Ca trực.
+
+Xem [biên bản đối chiếu giao diện và giới hạn kiểm thử hiện tại](../../../design-qa.md). Máy trạng thái, `gift-game-v1`, schema 1, dữ liệu payment-v1 và phần game khác được giữ. Kết quả kiểm kỹ thuật: 15/15 tệp kiểm qua.
+
+Phần dưới lưu biên bản kiểm logic trước vòng đổi giao diện. Những nhận xét nguồn chưa mở được hoặc chưa có clip trong biên bản cũ đã được bổ sung bằng lần kiểm V2, không dùng chúng để mô tả trạng thái hiện tại.
+
+---
+
 # Quà tặng trong game — bàn giao và QA
 
 Ngày kiểm: 10/12/2026. Repo: thamtumang/thamtumang.github.io, nhánh main.

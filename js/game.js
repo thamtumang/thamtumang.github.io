@@ -448,7 +448,7 @@
     // Reuse the window close path; the case storage keeps the current session.
     frame.caTrucClose = () => { WM.close('caTruc'); $('#icons [data-app="caTruc"]')?.focus(); };
     frame.title = 'Ca trực: Quà tặng trong game';
-    frame.src = './ca-truc/qua-tang/?v=dao-sao-gift-v1c';
+    frame.src = './ca-truc/qua-tang/?v=dao-sao-gift-v2a';
     frame.style.cssText = 'display:block;flex:1;min-height:0;width:100%;border:0';
     body.appendChild(frame);
   }
