@@ -21,3 +21,13 @@ const game=fs.readFileSync('js/game.js','utf8');const integration=game.slice(gam
 assert.match(integration,/caTrucStorage\('gift-game-v1'\)/);assert.doesNotMatch(integration,/payment-v1|sao-mai-v2|ban-thu/);assert.match(integration,/qua-tang/);
 const app=fs.readFileSync('ca-truc/qua-tang/app.js','utf8');assert.doesNotMatch(app,/<input|<textarea|fetch\(|XMLHttpRequest/);assert.match(app,/qua-dao-sao.example/);assert.match(fs.readFileSync('ca-truc/qua-tang/style.css','utf8'),/prefers-reduced-motion/);
 console.log('PASS: gift A–H transitions, no inferred verification, sample-data/code separation, incident/report/support idempotency, passive views, replay, isolated storage integration and no real-secret form.');
+// Later exploration must not rewrite what informed the original stop decision.
+s=run(['stop',view('event')]);assert.equal(G.outcome(s).kind,'stopped');
+assert.match(G.outcome(s).text,/Sau khi dừng/);
+s=run(['check',view('event'),'stop']);assert.equal(G.outcome(s).kind,'checked');
+// Reports only include requests and incidents actually encountered in this run.
+s=run(['stop','preview-report']);assert.doesNotMatch(s.reportDraft.text,/mật khẩu|mã xác thực|đăng nhập lạ/);
+s=run(['method','stop','preview-report']);assert.match(s.reportDraft.text,/mật khẩu/);assert.doesNotMatch(s.reportDraft.text,/mã xác thực|đăng nhập lạ/);
+s=run(['method','send-info','stop','preview-report']);assert.match(s.reportDraft.text,/mã xác thực/);assert.doesNotMatch(s.reportDraft.text,/đăng nhập lạ/);
+s=run(['method','send-info','send-code','preview-report']);assert.match(s.reportDraft.text,/đăng nhập lạ/);
+console.log('PASS: stop chronology and report preview only use events actually encountered.');
